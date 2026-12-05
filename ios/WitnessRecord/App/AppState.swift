@@ -17,6 +17,11 @@ final class AppState: ObservableObject {
     /// Set when a crew link is opened, so Home shows the crew it joined.
     @Published var showCrew = false
 
+    /// A crew from a link, waiting for the user to say yes. Joining shares
+    /// this phone's crew recordings with every member's email, so a link
+    /// from a stranger must never join silently.
+    @Published var pendingCrewInvite: Crew?
+
     private init() {}
 
     func requestImmediateRecording() {
@@ -34,8 +39,22 @@ final class AppState: ObservableObject {
         if url.scheme == "witnessrecord", url.host == "start" {
             requestImmediateRecording()
         } else if let crew = CrewLink.crew(from: url) {
-            CrewStore.shared.receive(crew)
-            showCrew = true
+            if let known = CrewStore.shared.crews.first(where: { $0.id == crew.id }) {
+                // An update to a crew already joined counts only if it
+                // carries the crew's key: the id alone shows up in old links.
+                guard known.secret == nil || known.secret == crew.secret else { return }
+                CrewStore.shared.receive(crew)
+                showCrew = true
+            } else {
+                pendingCrewInvite = crew
+            }
         }
+    }
+
+    func acceptCrewInvite() {
+        guard let crew = pendingCrewInvite else { return }
+        pendingCrewInvite = nil
+        CrewStore.shared.receive(crew)
+        showCrew = true
     }
 }

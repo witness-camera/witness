@@ -297,6 +297,17 @@ struct HomeView: View {
             .sheet(isPresented: $appState.showCrew) {
                 CrewView()
             }
+            .alert(
+                String(localized: "Join this crew?"),
+                isPresented: Binding(get: { appState.pendingCrewInvite != nil },
+                                     set: { if !$0 { appState.pendingCrewInvite = nil } }),
+                presenting: appState.pendingCrewInvite
+            ) { _ in
+                Button("Join") { appState.acceptCrewInvite() }
+                Button("Cancel", role: .cancel) { appState.pendingCrewInvite = nil }
+            } message: { crew in
+                Text("“\(crew.title)” with \(crew.members.map(\.name).joined(separator: ", ")). While you're in it, your recordings are shared with each member's email. Join only if you know them.")
+            }
             .sheet(isPresented: $showWebDAVSetup) {
                 WebDAVSetupView {
                     AppSettings.refreshCloudAccountConnected()
