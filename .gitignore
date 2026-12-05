@@ -1,0 +1,7 @@
+
+*.jks
+*keys*.zip
+keystore.properties
+local.properties
+Secrets.xcconfig
+.dev.vars
