@@ -21,7 +21,7 @@ Get the official app: [App Store](https://apps.apple.com/us/app/witness-camera-b
 | Feature | Where to look |
 |---|---|
 | Recording, chunked upload to your own Google Drive, Dropbox or WebDAV | `ios/WitnessRecord/Capture`, `ios/WitnessRecord/Services` (`ChunkStore`, `*Provider`); `android/.../capture`, `android/.../service/storage` |
-| SHA-256 fingerprints and the watermark verifier | `ios/WatermarkKit` |
+| SHA-256 fingerprints; the video watermark and its verifier | `Hashing` on both platforms; `ios/WatermarkKit` |
 | Crew: shared, encrypted recordings | `Crew*` files in `ios/WitnessRecord/Services` and `android/.../service` |
 | **Witness Realtime**: live streaming to a private watch link | `ios/WitnessRecord/Services/Live`, `android/.../live` |
 | Emergency contacts, added with one QR scan, and instant alerts | `ContactExchange` and `ContactInvite` on both, `ios/WitnessNotificationService`, `ios/Shared/PushBox.swift`, `android/.../live/PushBox.kt`, `LiveAlertService.kt` |
