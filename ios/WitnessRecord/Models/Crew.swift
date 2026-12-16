@@ -142,4 +142,6 @@ struct CrewStamp: Codable, Equatable {
     /// How far that offset could be off, in seconds; nil when the clock was
     /// never compared with another phone's and the system time was trusted.
     let clockUncertaintySeconds: Double?
+    /// When the recording started. Nil for recordings made before 1.2.1.
+    var stampedAt: Date?
 }

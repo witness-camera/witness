@@ -91,6 +91,17 @@ class CameraOverlayRenderer(
     private val overlayMvpMatrix = FloatArray(16)
     private val cameraTexMatrix = FloatArray(16)
 
+    // The live stream's second output: the same picture, upright and scaled to
+    // 720p, drawn into the live encoder's own surface. Touched only on [handler]'s thread.
+    private var liveEglSurface: EGLSurface = EGL14.EGL_NO_SURFACE
+    private var liveWidth = 0
+    private var liveHeight = 0
+    private var liveCameraVertexBuffer: FloatBuffer? = null
+    private var liveOverlayVertexBuffer: FloatBuffer? = null
+    private val liveOverlayMvpMatrix = FloatArray(16)
+    private var lastLiveFrameNs = Long.MIN_VALUE
+    private var liveFailures = 0
+
     private var pendingLines: List<String>? = null
     private var lastRenderedKey: String? = null
     private var overlayAspect = 1f
@@ -141,6 +152,34 @@ class CameraOverlayRenderer(
             if (released) return@post
             pendingLines = lines
         }
+    }
+
+    /**
+     * Starts drawing every frame a second time into [surface], the live
+     * encoder's input, at [width] x [height] and standing upright (the live
+     * segments carry no rotation hint). Waits for the GL thread, so a failure
+     * can be reported: false leaves recording exactly as it was.
+     */
+    fun attachLive(surface: Surface, width: Int, height: Int): Boolean {
+        val result = BooleanArray(1)
+        val latch = CountDownLatch(1)
+        handler.post {
+            result[0] = !released && runCatching { setUpLive(surface, width, height) }
+                .onFailure { EventLogger.log("realtime.live_surface_failed", detail = it.message) }
+                .isSuccess
+            latch.countDown()
+        }
+        return latch.await(1_500, TimeUnit.MILLISECONDS) && result[0]
+    }
+
+    /** Stops the live output and frees its EGL surface; the live encoder's surface is safe to release afterwards. */
+    fun detachLive() {
+        val latch = CountDownLatch(1)
+        handler.post {
+            tearDownLive()
+            latch.countDown()
+        }
+        latch.await(1_500, TimeUnit.MILLISECONDS)
     }
 
     /**
@@ -250,7 +289,7 @@ class CameraOverlayRenderer(
         GLES20.glClearColor(0f, 0f, 0f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         GLES20.glDisable(GLES20.GL_BLEND)
-        drawCamera()
+        drawCamera(cameraVertexBuffer)
 
         maybeRebuildOverlayTexture()
         if (lastRenderedKey != null) {
@@ -259,16 +298,85 @@ class CameraOverlayRenderer(
             // Android Bitmap drawn via Canvas), so the source's own alpha
             // must not be multiplied a second time by the blend function.
             GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-            drawOverlay()
+            drawOverlay(overlayVertexBuffer, overlayMvpMatrix)
             GLES20.glDisable(GLES20.GL_BLEND)
         }
 
         EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, timestampNs)
         EGL14.eglSwapBuffers(eglDisplay, eglSurface)
+
+        // After the recording's own frame is out, so nothing the live stream
+        // does can delay or lose it.
+        if (liveEglSurface != EGL14.EGL_NO_SURFACE) drawLive(timestampNs)
     }
 
-    private fun drawCamera() {
-        val buffer = cameraVertexBuffer ?: return
+    private fun setUpLive(surface: Surface, width: Int, height: Int) {
+        tearDownLive()
+        val config = eglConfig ?: throw IllegalStateException("no EGL config")
+        val created = EGL14.eglCreateWindowSurface(eglDisplay, config, surface, intArrayOf(EGL14.EGL_NONE), 0)
+        if (created == EGL14.EGL_NO_SURFACE) throw IllegalStateException("eglCreateWindowSurface (live) failed")
+        liveEglSurface = created
+        liveWidth = width
+        liveHeight = height
+        liveFailures = 0
+        lastLiveFrameNs = Long.MIN_VALUE
+        // Upright already: the strip (stealth) is cut upright, anything else is turned here.
+        liveCameraVertexBuffer = quadBuffer(
+            stripRotationDegrees?.let { stripQuad(it, cameraWidth, cameraHeight) }
+                ?: LiveGeometry.uprightQuad(orientationDegrees)
+        )
+        // Same space as the recording's overlay, but with no rotation: the picture is upright.
+        val aspect = width.toFloat() / height.toFloat()
+        Matrix.setIdentityM(liveOverlayMvpMatrix, 0)
+        Matrix.scaleM(liveOverlayMvpMatrix, 0, 1f / aspect, 1f, 1f)
+        if (lastRenderedKey != null) liveOverlayVertexBuffer = quadBuffer(overlayQuad(overlayAspect, halfWidth = aspect))
+    }
+
+    private fun tearDownLive() {
+        if (liveEglSurface == EGL14.EGL_NO_SURFACE) return
+        // The context must not be bound to the surface being destroyed.
+        EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+        EGL14.eglDestroySurface(eglDisplay, liveEglSurface)
+        liveEglSurface = EGL14.EGL_NO_SURFACE
+    }
+
+    private fun drawLive(timestampNs: Long) {
+        // A 60 fps camera feeds the live encoder 30.
+        if (lastLiveFrameNs != Long.MIN_VALUE && timestampNs - lastLiveFrameNs < LIVE_MIN_INTERVAL_NS) return
+        lastLiveFrameNs = timestampNs
+        try {
+            if (!EGL14.eglMakeCurrent(eglDisplay, liveEglSurface, liveEglSurface, eglContext)) {
+                throw IllegalStateException("eglMakeCurrent (live) failed")
+            }
+            GLES20.glViewport(0, 0, liveWidth, liveHeight)
+            GLES20.glClearColor(0f, 0f, 0f, 1f)
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+            GLES20.glDisable(GLES20.GL_BLEND)
+            drawCamera(liveCameraVertexBuffer)
+            if (lastRenderedKey != null) {
+                GLES20.glEnable(GLES20.GL_BLEND)
+                GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+                drawOverlay(liveOverlayVertexBuffer, liveOverlayMvpMatrix)
+                GLES20.glDisable(GLES20.GL_BLEND)
+            }
+            EGLExt.eglPresentationTimeANDROID(eglDisplay, liveEglSurface, timestampNs)
+            EGL14.eglSwapBuffers(eglDisplay, liveEglSurface)
+            liveFailures = 0
+        } catch (error: Throwable) {
+            liveFailures += 1
+            EventLogger.log("realtime.live_draw_failed", detail = error.message)
+            // Three in a row and the live output is given up; the recording never notices.
+            if (liveFailures >= 3) runCatching { tearDownLive() }
+        } finally {
+            // Always hand the context back to the recording's surface for the next frame.
+            if (liveEglSurface != EGL14.EGL_NO_SURFACE || eglSurface != EGL14.EGL_NO_SURFACE) {
+                EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+            }
+        }
+    }
+
+    private fun drawCamera(vertices: FloatBuffer?) {
+        val buffer = vertices ?: return
         GLES20.glUseProgram(cameraProgram)
         val positionHandle = GLES20.glGetAttribLocation(cameraProgram, "aPosition")
         val texCoordHandle = GLES20.glGetAttribLocation(cameraProgram, "aTexCoord")
@@ -292,8 +400,8 @@ class CameraOverlayRenderer(
         GLES20.glDisableVertexAttribArray(texCoordHandle)
     }
 
-    private fun drawOverlay() {
-        val buffer = overlayVertexBuffer ?: return
+    private fun drawOverlay(vertices: FloatBuffer?, mvp: FloatArray) {
+        val buffer = vertices ?: return
         GLES20.glUseProgram(overlayProgram)
         val positionHandle = GLES20.glGetAttribLocation(overlayProgram, "aPosition")
         val texCoordHandle = GLES20.glGetAttribLocation(overlayProgram, "aTexCoord")
@@ -307,7 +415,7 @@ class CameraOverlayRenderer(
         GLES20.glVertexAttribPointer(texCoordHandle, 2, GLES20.GL_FLOAT, false, STRIDE, buffer)
         GLES20.glEnableVertexAttribArray(texCoordHandle)
 
-        GLES20.glUniformMatrix4fv(mvpHandle, 1, false, overlayMvpMatrix, 0)
+        GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvp, 0)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTextureID)
         GLES20.glUniform1i(textureHandle, 0)
@@ -332,6 +440,11 @@ class CameraOverlayRenderer(
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
         overlayAspect = bitmap.width.toFloat() / bitmap.height.toFloat()
         overlayVertexBuffer = quadBuffer(overlayQuad(overlayAspect))
+        if (liveEglSurface != EGL14.EGL_NO_SURFACE) {
+            liveOverlayVertexBuffer = quadBuffer(
+                overlayQuad(overlayAspect, halfWidth = liveWidth.toFloat() / liveHeight)
+            )
+        }
         lastRenderedKey = key
         bitmap.recycle()
     }
@@ -354,17 +467,17 @@ class CameraOverlayRenderer(
      * A very long line of text still fits - it just shrinks to, rather than
      * being clipped past, that bound.
      */
-    private fun overlayQuad(aspect: Float): FloatArray {
+    private fun overlayQuad(aspect: Float, halfWidth: Float = 1f): FloatArray {
         val margin = 0.06f
         val maxHeight = 0.34f
-        val maxWidth = 2f - 2 * margin
+        val maxWidth = 2f * halfWidth - 2 * margin
         var barHeight = maxHeight
         var barWidth = barHeight * aspect
         if (barWidth > maxWidth) {
             barWidth = maxWidth
             barHeight = barWidth / aspect
         }
-        val left = -1f + margin
+        val left = -halfWidth + margin
         val bottom = -1f + margin
         val right = left + barWidth
         val top = bottom + barHeight
@@ -380,6 +493,10 @@ class CameraOverlayRenderer(
     private fun tearDownGl() {
         if (eglDisplay == EGL14.EGL_NO_DISPLAY) return
         EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        if (liveEglSurface != EGL14.EGL_NO_SURFACE) {
+            EGL14.eglDestroySurface(eglDisplay, liveEglSurface)
+            liveEglSurface = EGL14.EGL_NO_SURFACE
+        }
         if (eglSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(eglDisplay, eglSurface)
         if (eglContext != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(eglDisplay, eglContext)
         EGL14.eglReleaseThread()
@@ -429,6 +546,9 @@ class CameraOverlayRenderer(
     companion object {
         private const val STRIDE = 4 * 4 // 4 floats per vertex, 4 bytes each.
 
+        /** Closer together than this and a camera frame is not drawn for the live stream. */
+        private const val LIVE_MIN_INTERVAL_NS = 1_000_000_000L / LiveGeometry.MAX_FPS * 9 / 10
+
         /**
          * A full-screen quad whose texture coordinates pick out the centred
          * 16:9 landscape strip of the camera frame once it has been turned
@@ -448,23 +568,7 @@ class CameraOverlayRenderer(
             val top = (1f - stripFraction) / 2f
             val bottom = top + stripFraction
 
-            fun source(x: Float, y: Float): Pair<Float, Float> = when ((rotationDegrees % 360 + 360) % 360) {
-                90 -> y to 1f - x
-                180 -> 1f - x to 1f - y
-                270 -> 1f - y to x
-                else -> x to y
-            }
-            val topLeft = source(0f, top)
-            val bottomLeft = source(0f, bottom)
-            val topRight = source(1f, top)
-            val bottomRight = source(1f, bottom)
-            // x, y, u, v - triangle strip: top-left, bottom-left, top-right, bottom-right.
-            return floatArrayOf(
-                -1f, 1f, topLeft.first, topLeft.second,
-                -1f, -1f, bottomLeft.first, bottomLeft.second,
-                1f, 1f, topRight.first, topRight.second,
-                1f, -1f, bottomRight.first, bottomRight.second,
-            )
+            return LiveGeometry.uprightQuad(rotationDegrees, top, bottom)
         }
 
         private val FULLSCREEN_QUAD = floatArrayOf(

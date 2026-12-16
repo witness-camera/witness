@@ -95,7 +95,11 @@ struct BlackoutRecordingView: View {
 
     private var controls: some View {
         VStack {
-            HStack {
+            HStack(alignment: .top) {
+                // REC clock, then the live status under it (they overlapped
+                // when both sat in the top-left corner). Shown only with the
+                // controls: a black screen stays black.
+                VStack(alignment: .leading, spacing: 8) {
                 if capture.viewfinderVisible {
                     HStack(spacing: 6) {
                         Label("REC", systemImage: "circle.fill")
@@ -113,6 +117,9 @@ struct BlackoutRecordingView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(.black.opacity(0.4), in: Capsule())
+                }
+                RealtimeRecordingBadge()
+                    .allowsHitTesting(false)
                 }
                 Spacer()
                 if pro.isPro {

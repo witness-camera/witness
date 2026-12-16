@@ -258,7 +258,7 @@ struct CrewView: View {
             Text("Over the internet, the crew list and recordings sync through iCloud, encrypted with a key only the crew has. Nearby, phones with this screen open also swap them and match clocks over Wi-Fi or Bluetooth, with no internet needed.")
         }
 
-        Section("Members") {
+        Section {
             ForEach(crew.members) { member in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
@@ -280,6 +280,19 @@ struct CrewView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            let missing = store.membersMissingEarlier(in: crew.id)
+            if !missing.isEmpty {
+                Button {
+                    store.shareEarlier(with: missing, in: crew.id)
+                } label: {
+                    Label(String(localized: "Share earlier recordings with \(missing.map(\.name).joined(separator: ", "))"),
+                          systemImage: "person.badge.clock")
+                }
+            }
+        } header: {
+            Text("Members")
+        } footer: {
+            Text("Someone who joins later, or whose email changes, gets only what you record from then on, unless you share earlier recordings with them.")
         }
         if !detailsFirst && store.myMemberID(in: crew.id) != nil {
             myDetailsSection

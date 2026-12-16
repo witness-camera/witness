@@ -26,6 +26,12 @@ final class CrewStore: ObservableObject {
         static let myEmail = "crew.myEmail"
         /// Per session: [provider id, folder id] once its folder exists.
         static let folders = "crew.sessionFolders"
+        /// Per crew: [email: seconds since 1970] when this phone first saw
+        /// that address in the crew. A recording is shared with an address
+        /// only if it was made after then, so a late joiner, or a member
+        /// whose email was changed by someone else, doesn't silently get
+        /// everything filmed earlier.
+        static let emailSince = "crew.emailSince"
     }
 
     private init() { load() }
@@ -117,7 +123,7 @@ final class CrewStore: ObservableObject {
             crews[i].members[m].updatedAt = Date()
             changed = true
         }
-        if changed { save() }
+        if changed { save() } else { noteEmails() }
     }
 
     /// Whether this phone's member still lacks the details the others need
@@ -226,7 +232,7 @@ final class CrewStore: ObservableObject {
                 changed = true
             }
         }
-        if changed { save() }
+        if changed { save() } else { noteEmails() }
     }
 
     // MARK: - Read from any queue
@@ -243,7 +249,8 @@ final class CrewStore: ObservableObject {
         let stamp = CrewStamp(crewID: crew.id, crewTitle: crew.title,
                               memberID: me, memberName: member.name,
                               clockOffsetSeconds: clock?.offset ?? 0,
-                              clockUncertaintySeconds: clock?.uncertainty)
+                              clockUncertaintySeconds: clock?.uncertainty,
+                              stampedAt: Date())
         guard let data = try? JSONEncoder().encode(stamp) else { return }
         var stamps = defaults.dictionary(forKey: Key.stamps) as? [String: Data] ?? [:]
         stamps[sessionID.uuidString] = data
@@ -261,9 +268,65 @@ final class CrewStore: ObservableObject {
     nonisolated static func shareEmails(for sessionID: UUID) -> [String] {
         guard let stamp = stamp(for: sessionID),
               let crew = storedCrews().first(where: { $0.id == stamp.crewID }) else { return [] }
+        let since = emailSince(crew.id)
+        let recorded = stamp.stampedAt ?? .distantPast
         return crew.members
             .filter { $0.id != stamp.memberID && $0.canReceiveFootage }
             .compactMap(\.email)
+            .filter { email in
+                // Recordings from before this check existed keep their old
+                // behaviour; addresses never noted are treated as new.
+                guard let first = since[email.lowercased()] else { return stamp.stampedAt == nil }
+                return first <= recorded.addingTimeInterval(60)
+            }
+    }
+
+    nonisolated static func emailSince(_ crewID: UUID) -> [String: Date] {
+        let all = UserDefaults.standard.dictionary(forKey: Key.emailSince) as? [String: [String: Double]] ?? [:]
+        return (all[crewID.uuidString] ?? [:]).mapValues { Date(timeIntervalSince1970: $0) }
+    }
+
+    /// Members whose address arrived after some of this phone's recordings
+    /// in the crew, so those recordings aren't shared with them yet.
+    func membersMissingEarlier(in crewID: UUID) -> [CrewMember] {
+        guard let crew = crew(crewID) else { return [] }
+        let since = Self.emailSince(crewID)
+        let starts = Self.sessions(in: crewID).compactMap { Self.stamp(for: $0)?.stampedAt }
+        guard let earliest = starts.min() else { return [] }
+        let me = Self.myMemberID(in: crewID)
+        return crew.members.filter { m in
+            guard m.id != me, let e = m.email?.lowercased(), let first = since[e] else { return false }
+            return first > earliest.addingTimeInterval(60)
+        }
+    }
+
+    /// The user chose to give these members the crew's earlier recordings.
+    func shareEarlier(with members: [CrewMember], in crewID: UUID) {
+        let defaults = UserDefaults.standard
+        var all = defaults.dictionary(forKey: Key.emailSince) as? [String: [String: Double]] ?? [:]
+        var map = all[crewID.uuidString] ?? [:]
+        for e in members.compactMap({ $0.email?.lowercased() }) { map[e] = 0 }
+        all[crewID.uuidString] = map
+        defaults.set(all, forKey: Key.emailSince)
+        objectWillChange.send()
+        UploadManager.shared.reshareCrewSessions(crewID: crewID)
+    }
+
+    /// Notes when each address was first seen. Crews that existed before
+    /// this was tracked count all their current addresses as always known.
+    private func noteEmails() {
+        let defaults = UserDefaults.standard
+        var all = defaults.dictionary(forKey: Key.emailSince) as? [String: [String: Double]] ?? [:]
+        let now = Date().timeIntervalSince1970
+        for crew in crews {
+            let fresh = all[crew.id.uuidString] == nil
+            var map = all[crew.id.uuidString] ?? [:]
+            for e in crew.members.compactMap({ $0.email?.lowercased() }) where map[e] == nil {
+                map[e] = fresh && !Self.sessions(in: crew.id).isEmpty ? 0 : now
+            }
+            all[crew.id.uuidString] = map
+        }
+        defaults.set(all, forKey: Key.emailSince)
     }
 
     nonisolated static func myMemberID(in crewID: UUID) -> UUID? {
@@ -317,10 +380,11 @@ final class CrewStore: ObservableObject {
             crews[i].secret = CrewCloud.newSecret()
             changed = true
         }
-        if changed { save() }
+        if changed { save() } else { noteEmails() }
     }
 
     private func save() {
+        noteEmails()
         if let data = try? JSONEncoder().encode(crews) {
             UserDefaults.standard.set(data, forKey: Key.crews)
         }

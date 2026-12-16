@@ -62,9 +62,10 @@ final class LibraryStorage: ObservableObject {
                 let size = (try? FileManager.default.attributesOfItem(atPath: record.fileURL.path)[.size] as? Int64) ?? 0
                 bytes += size ?? 0
             }
+            let foundSessions = sessions, foundBytes = bytes
             await MainActor.run {
-                self.redundantSessions = sessions
-                self.redundantBytes = bytes
+                self.redundantSessions = foundSessions
+                self.redundantBytes = foundBytes
             }
         }
     }

@@ -7,6 +7,7 @@ struct HomeView: View {
     @EnvironmentObject private var capture: CaptureViewModel
     @EnvironmentObject private var appState: AppState
     @ObservedObject private var crews = CrewStore.shared
+    @ObservedObject private var realtimeStatus = RealtimeStatus.shared
     @ObservedObject private var storage = StorageProviders.shared
     @ObservedObject private var uploads = UploadManager.shared
     @ObservedObject private var pro = ProEntitlement.shared
@@ -70,7 +71,7 @@ struct HomeView: View {
                         .onTapGesture { closeCases() }
                         .transition(.opacity)
                         .zIndex(1)
-                    CasesView(close: closeCases)
+                    PrivateLock { CasesView(close: closeCases) }
                         .offset(x: offset)
                         .simultaneousGesture(
                             DragGesture(minimumDistance: 20)
@@ -168,8 +169,14 @@ struct HomeView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
 
-                viewfinderToggle
+                // Grouped tighter than the page's 32 pt rhythm: two
+                // matching controls read as one block and save height.
+                VStack(spacing: 10) {
+                    viewfinderToggle
+                    RealtimeRecordSwitch()
+                }
 
                 if case .failed(let message) = capture.state {
                     Text(message)
@@ -338,6 +345,7 @@ struct HomeView: View {
                 Text("Witness Pro unlocks 4K, higher frame rates, and Apple Log — and helps fund the app. Everything in the free app stays free, whether or not you subscribe. Pro only adds capture quality.")
             }
             .sheet(isPresented: $showPaywallFromUpsell) { PaywallView() }
+            .sheet(item: $realtimeStatus.prompt) { prompt in RealtimePaywallView(prompt: prompt) }
             .alert("Camera & Microphone Access Needed",
                    isPresented: $capture.permissionSettingsPromptNeeded) {
                 Button("Open Settings") {

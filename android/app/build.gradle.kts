@@ -35,6 +35,20 @@ val localProperties = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 val dropboxAppKey: String = localProperties.getProperty("DROPBOX_APP_KEY", "")
+// The Witness Realtime relay, e.g. https://relay.example.com. Empty keeps
+// Realtime out of the app entirely, so the code can ship before the service does.
+val realtimeRelayUrl: String = localProperties.getProperty("REALTIME_RELAY_URL", "")
+// The Google Cloud project NUMBER linked to the app in Play Console (not a secret; kept out of git with the other IDs). 0 = no Play Integrity.
+// Firebase Cloud Messaging, for instant alerts to emergency contacts. Read from
+// local.properties instead of google-services.json (and its Gradle plugin); not
+// secrets either. All four empty = no alerts on Android, email only.
+// A test build (-PwitnessTestSuffix=.test) is its own app in Firebase.
+val fcmAppId: String = if (providers.gradleProperty("witnessTestSuffix").orNull == ".test")
+    localProperties.getProperty("FCM_APP_ID_TEST", "") else localProperties.getProperty("FCM_APP_ID", "")
+val fcmApiKey: String = localProperties.getProperty("FCM_API_KEY", "")
+val fcmProjectId: String = localProperties.getProperty("FCM_PROJECT_ID", "")
+val fcmSenderId: String = localProperties.getProperty("FCM_SENDER_ID", "")
+val playCloudProjectNumber: Long = localProperties.getProperty("PLAY_CLOUD_PROJECT_NUMBER", "").trim().toLongOrNull() ?: 0L
 
 android {
     namespace = "com.witnessrecord.app"
@@ -68,11 +82,17 @@ android {
         // it is uploaded - even to a draft that was never rolled out, and even
         // if that draft is discarded - so this only ever moves forward. It
         // started at 19 to match iOS and has drifted since; that is expected.
-        versionCode = 32
-        versionName = "1.1.13"
+        versionCode = 38
+        versionName = "1.2.1"
 
         resourceConfigurations += listOf("en", "it", "es", "fr", "de")
         buildConfigField("String", "DROPBOX_APP_KEY", "\"$dropboxAppKey\"")
+        buildConfigField("String", "REALTIME_RELAY_URL", "\"$realtimeRelayUrl\"")
+        buildConfigField("long", "PLAY_CLOUD_PROJECT_NUMBER", "${playCloudProjectNumber}L")
+        buildConfigField("String", "FCM_APP_ID", "\"$fcmAppId\"")
+        buildConfigField("String", "FCM_API_KEY", "\"$fcmApiKey\"")
+        buildConfigField("String", "FCM_PROJECT_ID", "\"$fcmProjectId\"")
+        buildConfigField("String", "FCM_SENDER_ID", "\"$fcmSenderId\"")
     }
 
     signingConfigs {
@@ -132,6 +152,9 @@ dependencies {
     // The crew's invite code is a QR: drawn here, read by Google's code
     // scanner (which needs no camera permission of its own).
     implementation("com.google.zxing:core:3.5.3")
+    // Instant alerts to emergency contacts (data-only messages; the app opens
+    // the sealed box and shows the notification itself).
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     // The crew editor: plays a crew's angles one at a time and renders the cut
     // as one video (Transformer), all on the phone.
@@ -140,6 +163,7 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("androidx.media3:media3-effect:1.5.1")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -168,4 +192,6 @@ dependencies {
     implementation(libs.androidx.browser)
     implementation(libs.billing.ktx)
     implementation(libs.play.review)
+    // Free Realtime minutes on a phone with no Play purchase: proves the app and phone are genuine.
+    implementation(libs.play.integrity)
 }

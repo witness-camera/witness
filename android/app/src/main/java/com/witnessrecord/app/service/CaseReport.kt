@@ -112,6 +112,14 @@ object CaseReport {
                     writer.text(context.getString(R.string.report_notes_after), 10f, bold = true)
                     item.notes.forEach { writer.field(stamp(it.createdAt), it.text) }
                 }
+                item.transcript?.takeIf { it.segments.isNotEmpty() }?.let { transcript ->
+                    writer.gap(4f)
+                    writer.text(
+                        context.getString(R.string.report_transcript, Transcriber.displayName(transcript.localeIdentifier)),
+                        10f, bold = true,
+                    )
+                    transcript.segments.forEach { writer.field(clockText(it.start), it.text) }
+                }
             }
             writer.finish()
             file.outputStream().use { document.writeTo(it) }
@@ -119,6 +127,13 @@ object CaseReport {
             document.close()
         }
         return file
+    }
+
+    /** "0:42" or "1:02:03" for a position in a recording. */
+    internal fun clockText(seconds: Double): String {
+        val s = seconds.toLong().coerceAtLeast(0)
+        return if (s >= 3600) "%d:%02d:%02d".format(Locale.US, s / 3600, s / 60 % 60, s % 60)
+        else "%d:%02d".format(Locale.US, s / 60, s % 60)
     }
 
     private fun kindName(context: Context, item: CaseItem): String = context.getString(

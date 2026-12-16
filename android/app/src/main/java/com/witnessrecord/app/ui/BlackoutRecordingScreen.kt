@@ -346,6 +346,8 @@ private fun RecordingControls(
                     }
                 }
             }
+            // The LIVE mark and how the upload is keeping up, only while streaming.
+            Box(Modifier.padding(start = if (viewfinderVisible) 8.dp else 0.dp)) { RealtimeRecordingBadge() }
             Spacer(Modifier.weight(1f))
             if (viewfinderVisible && dualActive) {
                 // Meaningless outside dual capture - with one camera there

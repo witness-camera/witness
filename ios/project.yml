@@ -27,10 +27,13 @@ targets:
       Release: Config/Secrets.xcconfig
     sources:
       - WitnessRecord
+      - Shared
     dependencies:
       - package: GoogleSignIn
         product: GoogleSignIn
       - target: WitnessRecordWidget
+        embed: true
+      - target: WitnessNotificationService
         embed: true
     # Crew sync uses the app's public CloudKit database (see CrewCloud).
     entitlements:
@@ -40,12 +43,19 @@ targets:
           - iCloud.com.witnessrecord.app
         com.apple.developer.icloud-services:
           - CloudKit
+        com.apple.developer.associated-domains:
+          - applinks:relay.witnesscamera.com
+        # In-app "someone is streaming to you" alerts (PushRegistry, PushBox).
+        aps-environment: development
+        com.apple.developer.usernotifications.time-sensitive: true
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.witnessrecord.app.shared
     info:
       path: WitnessRecord/Info.plist
       properties:
         CFBundleDisplayName: Witness
-        CFBundleShortVersionString: &marketingVersion "1.1.13"
-        CFBundleVersion: &buildNumber "29"
+        CFBundleShortVersionString: &marketingVersion "1.3.0"
+        CFBundleVersion: &buildNumber "32"
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations:
           - en
@@ -53,10 +63,22 @@ targets:
           - es
           - fr
           - de
+          - zh-Hans
+          - hi
+          - vi
+          - th
+          - ms
+          - sv
+          - he
+          - ro
+          - cs
+          - hu
+          - ar
         UILaunchScreen: {}
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        NSFaceIDUsageDescription: Witness uses Face ID to unlock your saved recordings and live streams, if you turn on the lock.
         NSCameraUsageDescription: >-
           Witness uses the camera to record video documentation of
           encounters. Video is captured only while you have started a
@@ -106,6 +128,7 @@ targets:
         # by design and authorises nothing on its own. PKCE is what protects
         # the flow. The Dropbox app *secret* is deliberately absent.
         DropboxAppKey: $(DROPBOX_APP_KEY)
+        REALTIME_RELAY_URL: $(REALTIME_RELAY_URL)
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:
@@ -142,6 +165,33 @@ targets:
 # which silently breaks every command-line build until someone reopens the
 # project in Xcode. Declaring it here also makes the archive configuration
 # reproducible instead of implicit.
+
+  # Opens the sealed watch link in a live alert and shows who is streaming.
+  WitnessNotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - WitnessNotificationService
+      - Shared
+    entitlements:
+      path: WitnessNotificationService/WitnessNotificationService.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.witnessrecord.app.shared
+    info:
+      path: WitnessNotificationService/Info.plist
+      properties:
+        CFBundleDisplayName: Witness Alerts
+        CFBundleShortVersionString: *marketingVersion
+        CFBundleVersion: *buildNumber
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.witnessrecord.app.notifications
+        TARGETED_DEVICE_FAMILY: "1"
+
 schemes:
   WitnessRecord:
     build:
@@ -160,3 +210,4 @@ schemes:
       config: Debug
     archive:
       config: Release
+

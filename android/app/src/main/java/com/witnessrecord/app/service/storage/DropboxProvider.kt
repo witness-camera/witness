@@ -34,6 +34,9 @@ object DropboxProvider : StorageProvider {
     class DropboxException(message: String) : IOException(message)
 
     override val accountLabelFlow get() = DropboxAuthService.accountEmail
+    // Signed in = holding a refresh token. The email is only a display label:
+    // Dropbox doesn't guarantee one email maps to one account.
+    override val isSignedIn: Boolean get() = DropboxAuthService.isSignedIn
     override suspend fun restore() = DropboxAuthService.restore()
     override fun signOut() = DropboxAuthService.signOut()
 

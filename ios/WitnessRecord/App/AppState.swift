@@ -22,6 +22,14 @@ final class AppState: ObservableObject {
     /// from a stranger must never join silently.
     @Published var pendingCrewInvite: Crew?
 
+    /// A Witness Realtime watch link opened on this phone (Universal Link or
+    /// the watch page's "Open" button). RootView shows it in the app.
+    @Published var watchLink: WatchLink?
+
+    /// A contact QR scanned with the Camera app or a contact link from a
+    /// message. RootView asks before adding anyone.
+    @Published var incomingContact: ContactExchange.Incoming?
+
     private init() {}
 
     func requestImmediateRecording() {
@@ -31,12 +39,20 @@ final class AppState: ObservableObject {
         }
         // If the UI is already up, don't wait for the view to react.
         if !capture.isRecording {
-            Task { await capture.startRecording() }
+            Task { await capture.startRecording(emergency: true) }
         }
     }
 
     func handleDeepLink(_ url: URL) {
-        if url.scheme == "witnessrecord", url.host == "start" {
+        if let link = WatchLink(url) {
+            // RootView presents from the bottom of the stack, so close
+            // anything open on top (Settings, a QR sheet) first; otherwise
+            // the cover is silently dropped.
+            Self.dismissPresentedScreens { self.watchLink = link }
+        } else if let contact = ContactExchange.Incoming(url) {
+            // Same as a watch link: a sheet open on top would swallow it.
+            Self.dismissPresentedScreens { self.incomingContact = contact }
+        } else if url.scheme == "witnessrecord", url.host == "start" {
             requestImmediateRecording()
         } else if let crew = CrewLink.crew(from: url) {
             if let known = CrewStore.shared.crews.first(where: { $0.id == crew.id }) {
@@ -49,6 +65,14 @@ final class AppState: ObservableObject {
                 pendingCrewInvite = crew
             }
         }
+    }
+
+    private static func dismissPresentedScreens(then done: @escaping () -> Void) {
+        let root = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }
+            .first
+        guard let root, root.presentedViewController != nil else { done(); return }
+        root.dismiss(animated: true, completion: done)
     }
 
     func acceptCrewInvite() {

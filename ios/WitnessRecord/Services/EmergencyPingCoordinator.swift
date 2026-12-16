@@ -145,6 +145,11 @@ final class EmergencyPingCoordinator: ObservableObject {
         } else {
             lines.append(String(localized: "Location isn't available right now."))
         }
+        // Witness Realtime: while streaming, contacts can watch live.
+        if RealtimeSettings.autoSendLinkToContacts,
+           RealtimeStatus.shared.isLive, let viewer = RealtimeStatus.shared.viewerURL {
+            lines.append(String(localized: "Watch live:") + " " + viewer.absoluteString)
+        }
         return lines.joined(separator: "\n\n")
     }
 }

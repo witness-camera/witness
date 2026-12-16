@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @AppStorage(PrivateLockSetting.key) private var privateLock = false
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var storage = StorageProviders.shared
     @AppStorage("driveFolderName") private var driveFolderName = "Witness"
@@ -9,6 +10,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.photosBackupKey) private var photosBackupEnabled = true
     @AppStorage(AppSettings.cloudUploadKey) private var cloudUploadEnabled = true
     @AppStorage(AppSettings.dualCameraKey) private var dualCameraEnabled = true
+    @AppStorage(AppSettings.frontOnlyKey) private var frontCameraOnly = false
     // Watched so the dual-camera row reacts the moment a Pro capture setting
     // rules it out, rather than next launch.
     @AppStorage(AppSettings.videoResolutionKey) private var videoResolution = VideoResolution.hd1080.rawValue
@@ -25,6 +27,8 @@ struct SettingsView: View {
     @State private var newContactName = ""
     @State private var newContactEmail = ""
     @State private var newContactPhone = ""
+    @State private var showContactQR = false
+    @State private var showContactScanner = false
 
     private var folderNamePreview: String {
         let trimmed = folderNameTemplate.trimmingCharacters(in: .whitespaces)
@@ -122,6 +126,25 @@ struct SettingsView: View {
             })
     }
 
+    /// One picker over the two stored flags: "front only" is its own flag so
+    /// that leaving it restores the back/both choice that was there before.
+    private var cameraSelection: Binding<String> {
+        Binding(
+            get: { frontCameraOnly ? "front" : (CaptureSessionController.isDualCameraSupported && dualCameraBinding.wrappedValue ? "both" : "back") },
+            set: { choice in
+                switch choice {
+                case "front":
+                    frontCameraOnly = true
+                case "back":
+                    frontCameraOnly = false
+                    dualCameraEnabled = false
+                default:
+                    frontCameraOnly = false
+                    dualCameraBinding.wrappedValue = true
+                }
+            })
+    }
+
     /// Puts the capture settings back where both cameras can run. The stored
     /// dual-camera preference is left alone: it was never turned off, only
     /// overridden, so it comes back on its own.
@@ -154,215 +177,41 @@ struct SettingsView: View {
                         Label("Help finding your footage", systemImage: "questionmark.circle")
                     }
                 }
-                Section(storage.current?.id.displayName ?? String(localized: "Cloud storage")) {
-                    if let provider = storage.current, provider.isSignedIn {
-                        LabeledContent("Account", value: provider.accountLabel ?? String(localized: "Connected"))
-                        Button("Sign out", role: .destructive) {
-                            provider.signOut()
-                            AppSettings.refreshCloudAccountConnected()
-                        }
-                    } else {
-                        Text("Not signed in, sign in from the home screen.")
-                            .foregroundStyle(.secondary)
-                    }
-                    TextField("Upload folder name", text: $driveFolderName)
-                        .autocorrectionDisabled()
-                        .onChange(of: driveFolderName) {
-                            // Folder is resolved fresh on next upload.
-                            KeychainService.shared.delete(.driveFolderID)
-                        }
-                }
 
+                // One row per area; each opens a page with the full settings
+                // and their explanations.
                 Section {
-                    TextField("Folder name template", text: $folderNameTemplate, axis: .vertical)
-                        .autocorrectionDisabled()
-                        .font(.system(.footnote, design: .monospaced))
-                    LabeledContent("Preview") {
-                        Text(folderNamePreview)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    .font(.footnote)
-                    if folderNameTemplate != AppSettings.defaultFolderNameTemplate {
-                        Button("Reset to default") {
-                            folderNameTemplate = AppSettings.defaultFolderNameTemplate
+                    if RealtimeSettings.isAvailable {
+                        NavigationLink { realtimePage } label: {
+                            Label("Witness Realtime", systemImage: "dot.radiowaves.left.and.right")
                         }
                     }
-                } header: {
-                    Text("Session folder naming")
-                } footer: {
-                    Text("Placeholders: {date}, {time}, {location}, {session}. Each recording session's Drive subfolder is named from this template. Only applies to sessions started after you change it, existing folders keep their names.")
-                }
-
-                Section {
-                    Picker("Starting lens", selection: $lensPreference) {
-                        ForEach(LensPreference.allCases) { pref in
-                            Text(pref.label).tag(pref.rawValue)
-                        }
-                    }
-                    if CaptureSessionController.isDualCameraSupported {
-                        Toggle("Record front camera too", isOn: dualCameraBinding)
-                    } else {
-                        LabeledContent("Dual camera", value: "Not supported on this device")
-                    }
-                } header: {
-                    Text("Camera")
-                } footer: {
-                    // The viewfinder toggle itself moved to the Home screen,
-                    // above Start Recording — this stays in Settings only as
-                    // context for the lens/dual-camera behavior it affects.
-                    lensFooter + Text("\n\n") + dualCameraFooter
-                        + (proCaptureBlocksDual
-                           ? Text("\n\n") + Text("Off right now because of the Witness Pro capture settings: ")
-                             + dualBlockersText + Text(".")
-                           : Text(verbatim: ""))
-                }
-
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("1. Open the Settings app, then search for \"Action Button\" at the top.")
-                        Text("2. Swipe to \"Shortcut\", then tap \"Choose a Shortcut\".")
-                        Text("3. Pick \"Start Witness Recording\" from the Witness section.")
-                    }
-                    .font(.subheadline)
-                    Picker("Screen when started this way", selection: $quickStartViewfinder) {
-                        Text("Black").tag(false)
-                        Text("Show camera").tag(true)
-                    }
-                } header: {
-                    Text("Start in one press")
-                } footer: {
-                    Text("iPhone 15 Pro or newer. Once set, pressing the Action Button starts recording immediately, with no unlocking or tapping. No Action Button? Use the Lock Screen widget, or say \"Hey Siri, start recording.\"")
-                    + Text(verbatim: "\n\n")
-                    + Text("Black keeps the screen dark while recording; triple-tap it for the controls, then tap the eye to see the camera. Show camera opens straight into the viewfinder.")
-                }
-
-                Section {
-                    Toggle("Upload new recordings", isOn: $cloudUploadEnabled)
-                } header: {
-                    Text("Cloud upload")
-                } footer: {
-                    Text("On, every recording is sent to your storage as you film. Off, new recordings stay on this phone only — still recorded, still hashed and timestamped, and saved to Photos, which becomes the only place they exist.")
-                    + Text("\n\n")
-                    + Text("Turning this off never stops an upload already under way. Anything filmed while it was on keeps going until your storage confirms it, and no setting in this app can call that back — so taking the phone and switching this off cannot unsend what has already been recorded.")
-                }
-
-                Section {
-                    Toggle("Visible timestamp & location", isOn: $timestampBurnIn)
-                } footer: {
-                    Text("Burns the date, time and coordinates into the picture itself, visible to anyone who watches the video. This is separate from the invisible metadata every recording already carries, on or off: the SHA-256 hash, the chain-of-custody manifest, and the independent RFC 3161 timestamp.")
-                    + (pro.isPro ? Text(verbatim: "") : Text(verbatim: " ") + Text("It also reads \"Recorded with Witness\". Witness Pro leaves only the time and place."))
-                }
-
-                Section {
-                    Toggle("Save recordings to Photos", isOn: photosBackupBinding)
-                        .disabled(nothingIsUploading)
-                } header: {
-                    Text("On-device backup")
-                } footer: {
-                    Text("Saves one stitched video per camera per recording session to your Photos library, as backup independent of your cloud storage account. If iCloud Photos is enabled, it also syncs there. Turn this off to keep recordings out of your camera roll, cloud upload is unaffected.")
-                    + (nothingIsUploading
-                       ? Text("\n\n") + Text("Held on because nothing is uploading these recordings — with cloud upload off, or in ProRes, Photos is the only place they exist. Your own setting comes back when uploading resumes.")
-                       : Text(verbatim: ""))
-                }
-
-                Section {
-                    Toggle("Send a low-res copy first when the network struggles",
-                           isOn: $lowResFallback)
-                } header: {
-                    Text("Poor connections")
-                } footer: {
-                    Text("If uploads start falling behind, Witness sends a small copy of each new recording ahead of the full-quality one, so something reaches Drive during the encounter instead of waiting on a connection that isn't coping. The full file follows and replaces it as soon as the network allows.")
-                    + Text("\n\n")
-                    + Text("On a healthy connection this never happens: the original is uploaded directly and no extra copy is made.")
-                }
-
-                Section {
-                    Toggle("Combine into one video per camera", isOn: $driveStitchEnabled)
-                } header: {
-                    Text("Merging")
-                } footer: {
-                    Text("Once every small chunk of a session is safely uploaded, Witness merges them into a single video per camera, uploads that to the session's cloud folder, and then deletes the small chunks, so you get one clean file per camera instead of a folder full of pieces. This never happens until the small chunks are already confirmed uploaded, so nothing is at risk while it runs. Turn this off to keep the individual chunks instead.")
-                }
-
-                Section {
-                    ForEach(contacts) { contact in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(contact.name)
-                            if let email = contact.email, !email.isEmpty {
-                                Text(email)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            if let phone = contact.phone, !phone.isEmpty {
-                                Text(phone)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            if !contact.canReceiveFootage {
-                                Text("No valid email, won't receive footage")
-                                    .font(.caption2)
-                                    .foregroundStyle(.orange)
-                            }
-                            if !contact.canReceiveSMS && !contact.hasValidEmail {
-                                Text("No phone or email, can't be alerted")
-                                    .font(.caption2)
-                                    .foregroundStyle(.orange)
-                            }
-                        }
-                    }
-                    .onDelete { offsets in
-                        contacts.remove(atOffsets: offsets)
-                        EmergencyContact.save(contacts)
-                    }
-
-                    VStack(spacing: 8) {
-                        TextField("Name", text: $newContactName)
-                        TextField("Email", text: $newContactEmail)
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        TextField("Phone (optional)", text: $newContactPhone)
-                            .keyboardType(.phonePad)
-                        Button {
-                            let contact = EmergencyContact(
-                                id: UUID(), name: newContactName,
-                                email: newContactEmail.trimmingCharacters(in: .whitespaces),
-                                phone: newContactPhone.trimmingCharacters(in: .whitespaces))
-                            contacts.append(contact)
-                            EmergencyContact.save(contacts)
-                            newContactName = ""
-                            newContactEmail = ""
-                            newContactPhone = ""
+                    NavigationLink { contactsPage } label: {
+                        LabeledContent {
+                            Text(contacts.isEmpty ? String(localized: "None yet") : "\(contacts.count)")
                         } label: {
-                            Label("Add contact", systemImage: "plus.circle.fill")
+                            Label("Emergency contacts", systemImage: "person.2")
                         }
-                        // Either channel is enough to save a contact — email
-                        // used to be required because it was the only thing
-                        // this list did anything with, but the location ping
-                        // can reach someone by phone alone.
-                        .disabled(newContactName.isEmpty
-                                  || (!newContactEmail.contains("@") && newContactPhone.isEmpty))
                     }
-                } header: {
-                    Text("Emergency contacts")
-                } footer: {
-                    if storage.current?.supportsEmailSharing == false {
-                        Text("\(storage.current?.id.displayName ?? String(localized: "This storage account")) can't grant access automatically: emergency contacts with an email won't be notified or given access to your recordings. Switch to a provider that supports sharing, or share a folder yourself from that account.")
-                    } else {
-                        Text("When a recording starts uploading, each contact with an email is granted view access to that recording's cloud folder and notified by email. They can watch footage arrive live, access that survives even if your phone is taken. Contacts are only shared with when you record.")
+                    NavigationLink { recordingPage } label: {
+                        Label("Recording", systemImage: "camera")
                     }
-                    Text("\n\nDuring a recording, a location button lets you send your last known location to every contact here by text and email, whichever they have on file — you send it yourself from a compose screen, nothing goes out automatically.")
-                }
-
-                Section {
-                    NavigationLink {
-                        ProtectFootageView()
-                    } label: {
-                        Label("Protect footage from deletion", systemImage: "lock.shield")
+                    NavigationLink { cloudPage } label: {
+                        LabeledContent {
+                            Text(storage.current?.isSignedIn == true
+                                 ? (storage.current?.id.displayName ?? "")
+                                 : String(localized: "Not connected"))
+                        } label: {
+                            Label("Cloud and backup", systemImage: "icloud.and.arrow.up")
+                        }
                     }
-                } footer: {
-                    Text("Witness never deletes your recordings from cloud storage itself. But anyone holding your unlocked phone could delete them through that account's own app or website. Learn how to guard against that.")
+                    NavigationLink { privacyPage } label: {
+                        LabeledContent {
+                            Text(privateLock ? String(localized: "Locked") : "")
+                        } label: {
+                            Label("Privacy", systemImage: "lock.shield")
+                        }
+                    }
                 }
 
                 // Moved here from the old support page, which Cases replaced
@@ -391,7 +240,7 @@ struct SettingsView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 4, trailing: 0))
                 } header: {
-                    Text("Support")
+                    Label("Support", systemImage: "heart")
                 } footer: {
                     Text("Kept running by donations.")
                 }
@@ -401,7 +250,179 @@ struct SettingsView: View {
             .toolbar {
                 Button("Done") { dismiss() }
             }
+            .onReceive(NotificationCenter.default.publisher(for: EmergencyContact.changedNotification)) { _ in
+                contacts = EmergencyContact.load()
+            }
         }
+    }
+
+    private var realtimePage: some View {
+        Form {
+            RealtimeSettingsSection()
+        }
+        .navigationTitle("Witness Realtime")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+    private var contactsPage: some View {
+        Form {
+            Section {
+                ForEach(contacts) { contact in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(contact.name)
+                        if let email = contact.email, !email.isEmpty {
+                            Text(email)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if let phone = contact.phone, !phone.isEmpty {
+                            Text(phone)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if !contact.canReceiveFootage {
+                            Text("No valid email, won't receive footage")
+                                .font(.caption2)
+                                .foregroundStyle(.orange)
+                        }
+                        if !contact.canReceiveSMS && !contact.hasValidEmail {
+                            Text("No phone or email, can't be alerted")
+                                .font(.caption2)
+                                .foregroundStyle(.orange)
+                        }
+                        if ContactExchange.isAvailable && contact.hasValidEmail {
+                            ContactAlertStatusRow(contact: contact)
+                        }
+                    }
+                }
+                .onDelete { offsets in
+                    contacts.remove(atOffsets: offsets)
+                    EmergencyContact.save(contacts)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: EmergencyContact.changedNotification)) { _ in
+                    contacts = EmergencyContact.load()
+                }
+
+                VStack(spacing: 8) {
+                    TextField("Name", text: $newContactName)
+                    TextField("Email", text: $newContactEmail)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField("Phone (optional)", text: $newContactPhone)
+                        .keyboardType(.phonePad)
+                    Button {
+                        let contact = EmergencyContact(
+                            id: UUID(), name: newContactName,
+                            email: newContactEmail.trimmingCharacters(in: .whitespaces),
+                            phone: newContactPhone.trimmingCharacters(in: .whitespaces))
+                        contacts.append(contact)
+                        EmergencyContact.save(contacts)
+                        if let email = contact.email { ContactInvite.send(to: email, contactID: contact.id) }
+                        newContactName = ""
+                        newContactEmail = ""
+                        newContactPhone = ""
+                    } label: {
+                        Label("Add contact", systemImage: "plus.circle.fill")
+                    }
+                    // Either channel is enough to save a contact — email
+                    // used to be required because it was the only thing
+                    // this list did anything with, but the location ping
+                    // can reach someone by phone alone.
+                    .disabled(newContactName.isEmpty
+                              || (!newContactEmail.contains("@") && newContactPhone.isEmpty))
+                    if RealtimeSettings.relayBaseURL != nil {
+                        Text("We'll email them that you added them, with a link to get Witness.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if ContactExchange.isAvailable {
+                    Button { showContactQR = true } label: {
+                        Label("Show my QR code", systemImage: "qrcode")
+                    }
+                    .sheet(isPresented: $showContactQR) { MyContactCodeView() }
+                    Button { showContactScanner = true } label: {
+                        Label("Scan a contact's QR code", systemImage: "qrcode.viewfinder")
+                    }
+                    .sheet(isPresented: $showContactScanner) { ContactScannerSheet() }
+                }
+                if contacts.contains(where: \.hasValidEmail) {
+                    Text(EmergencyContactForm.inboxTip)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Label("Emergency contacts", systemImage: "person.2")
+            } footer: {
+                if storage.current?.supportsEmailSharing == false {
+                    Text("\(storage.current?.id.displayName ?? String(localized: "This storage account")) can't grant access automatically: emergency contacts with an email won't be notified or given access to your recordings. Switch to a provider that supports sharing, or share a folder yourself from that account.")
+                } else {
+                    Text("When a recording starts uploading, each contact with an email is granted view access to that recording's cloud folder and notified by email. They can watch footage arrive live, access that survives even if your phone is taken. Contacts are only shared with when you record.")
+                }
+                Text("\n\nDuring a recording, a location button lets you send your last known location to every contact here by text and email, whichever they have on file — you send it yourself from a compose screen, nothing goes out automatically.")
+            }
+        }
+        .navigationTitle("Emergency contacts")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+    private var recordingPage: some View {
+        Form {
+            Section {
+                Picker("Starting lens", selection: $lensPreference) {
+                    ForEach(LensPreference.allCases) { pref in
+                        Text(pref.label).tag(pref.rawValue)
+                    }
+                }
+                Picker("Cameras", selection: cameraSelection) {
+                    if CaptureSessionController.isDualCameraSupported {
+                        Text("Back and front").tag("both")
+                    }
+                    Text("Back only").tag("back")
+                    Text("Front only").tag("front")
+                }
+            } header: {
+                Label("Camera", systemImage: "camera")
+            } footer: {
+                // The viewfinder toggle itself moved to the Home screen,
+                // above Start Recording — this stays in Settings only as
+                // context for the lens/dual-camera behavior it affects.
+                (frontCameraOnly
+                 ? Text("Records the front (selfie) camera only. The starting lens applies to the back camera.")
+                 : lensFooter + Text("\n\n") + dualCameraFooter)
+                    + (proCaptureBlocksDual && !frontCameraOnly
+                       ? Text("\n\n") + Text("Off right now because of the Witness Pro capture settings: ")
+                         + dualBlockersText + Text(".")
+                       : Text(verbatim: ""))
+            }
+
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("1. Open the Settings app, then search for \"Action Button\" at the top.")
+                    Text("2. Swipe to \"Shortcut\", then tap \"Choose a Shortcut\".")
+                    Text("3. Pick \"Start Witness Recording\" from the Witness section.")
+                }
+                .font(.subheadline)
+                Picker("Screen when started this way", selection: $quickStartViewfinder) {
+                    Text("Black").tag(false)
+                    Text("Show camera").tag(true)
+                }
+            } header: {
+                Label("Start in one press", systemImage: "bolt.fill")
+            } footer: {
+                Text("iPhone 15 Pro or newer. Once set, pressing the Action Button starts recording immediately, with no unlocking or tapping. No Action Button? Use the Lock Screen widget, or say \"Hey Siri, start recording.\"")
+                + Text(verbatim: "\n\n")
+                + Text("Black keeps the screen dark while recording; triple-tap it for the controls, then tap the eye to see the camera. Show camera opens straight into the viewfinder.")
+            }
+
+            Section {
+                Toggle("Visible timestamp & location", isOn: $timestampBurnIn)
+            } footer: {
+                Text("Burns the date, time and coordinates into the picture itself, visible to anyone who watches the video. This is separate from the invisible metadata every recording already carries, on or off: the SHA-256 hash, the chain-of-custody manifest, and the independent RFC 3161 timestamp.")
+                + (pro.isPro ? Text(verbatim: "") : Text(verbatim: " ") + Text("It also reads \"Recorded with Witness\". Witness Pro leaves only the time and place."))
+            }
+        }
+        .navigationTitle("Recording")
+        .navigationBarTitleDisplayMode(.inline)
         .alert("Both cameras need the free capture settings",
                isPresented: $showDualBlocked) {
             Button("Restore them") { restoreDualCameraDefaults() }
@@ -409,6 +430,115 @@ struct SettingsView: View {
         } message: {
             Text("Recording both cameras at once is limited to 1080p, 30 fps and H.264, and can't do Apple Log. Change these in Witness Pro, or restore them here and the front camera switches back on by itself.")
         }
+    }
+    private var cloudPage: some View {
+        Form {
+            Section {
+                if let provider = storage.current, provider.isSignedIn {
+                    LabeledContent("Account", value: provider.accountLabel ?? String(localized: "Connected"))
+                    Button("Sign out", role: .destructive) {
+                        provider.signOut()
+                        AppSettings.refreshCloudAccountConnected()
+                    }
+                } else {
+                    Text("Not signed in, sign in from the home screen.")
+                        .foregroundStyle(.secondary)
+                }
+                TextField("Upload folder name", text: $driveFolderName)
+                    .autocorrectionDisabled()
+                    .onChange(of: driveFolderName) {
+                        // Folder is resolved fresh on next upload.
+                        KeychainService.shared.delete(.driveFolderID)
+                    }
+            } header: {
+                Label(storage.current?.id.displayName ?? String(localized: "Cloud storage"), systemImage: "externaldrive.badge.icloud")
+            }
+
+            Section {
+                Toggle("Upload new recordings", isOn: $cloudUploadEnabled)
+            } header: {
+                Label("Cloud upload", systemImage: "icloud.and.arrow.up")
+            } footer: {
+                Text("On, every recording is sent to your storage as you film. Off, new recordings stay on this phone only — still recorded, still hashed and timestamped, and saved to Photos, which becomes the only place they exist.")
+                + Text("\n\n")
+                + Text("Turning this off never stops an upload already under way. Anything filmed while it was on keeps going until your storage confirms it, and no setting in this app can call that back — so taking the phone and switching this off cannot unsend what has already been recorded.")
+            }
+
+            Section {
+                Toggle("Save recordings to Photos", isOn: photosBackupBinding)
+                    .disabled(nothingIsUploading)
+            } header: {
+                Label("On-device backup", systemImage: "photo.on.rectangle")
+            } footer: {
+                Text("Saves one stitched video per camera per recording session to your Photos library, as backup independent of your cloud storage account. If iCloud Photos is enabled, it also syncs there. Turn this off to keep recordings out of your camera roll, cloud upload is unaffected.")
+                + (nothingIsUploading
+                   ? Text("\n\n") + Text("Held on because nothing is uploading these recordings — with cloud upload off, or in ProRes, Photos is the only place they exist. Your own setting comes back when uploading resumes.")
+                   : Text(verbatim: ""))
+            }
+
+            Section {
+                Toggle("Send a low-res copy first when the network struggles",
+                       isOn: $lowResFallback)
+            } header: {
+                Label("Poor connections", systemImage: "wifi.exclamationmark")
+            } footer: {
+                Text("If uploads start falling behind, Witness sends a small copy of each new recording ahead of the full-quality one, so something reaches Drive during the encounter instead of waiting on a connection that isn't coping. The full file follows and replaces it as soon as the network allows.")
+                + Text("\n\n")
+                + Text("On a healthy connection this never happens: the original is uploaded directly and no extra copy is made.")
+            }
+
+            Section {
+                Toggle("Combine into one video per camera", isOn: $driveStitchEnabled)
+            } header: {
+                Label("Merging", systemImage: "arrow.triangle.merge")
+            } footer: {
+                Text("Once every small chunk of a session is safely uploaded, Witness merges them into a single video per camera, uploads that to the session's cloud folder, and then deletes the small chunks, so you get one clean file per camera instead of a folder full of pieces. This never happens until the small chunks are already confirmed uploaded, so nothing is at risk while it runs. Turn this off to keep the individual chunks instead.")
+            }
+
+            Section {
+                TextField("Folder name template", text: $folderNameTemplate, axis: .vertical)
+                    .autocorrectionDisabled()
+                    .font(.system(.footnote, design: .monospaced))
+                LabeledContent("Preview") {
+                    Text(folderNamePreview)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                .font(.footnote)
+                if folderNameTemplate != AppSettings.defaultFolderNameTemplate {
+                    Button("Reset to default") {
+                        folderNameTemplate = AppSettings.defaultFolderNameTemplate
+                    }
+                }
+            } header: {
+                Label("Session folder naming", systemImage: "folder.badge.gearshape")
+            } footer: {
+                Text("Placeholders: {date}, {time}, {location}, {session}. Each recording session's Drive subfolder is named from this template. Only applies to sessions started after you change it, existing folders keep their names.")
+            }
+        }
+        .navigationTitle("Cloud and backup")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+    private var privacyPage: some View {
+        Form {
+            Section {
+                Toggle("Lock Cases and Live streams", isOn: $privateLock)
+            } footer: {
+                Text("Asks for Face ID or your passcode before showing saved recordings or watch links. Recording still starts in one press.")
+            }
+
+            Section {
+                NavigationLink {
+                    ProtectFootageView()
+                } label: {
+                    Label("Protect footage from deletion", systemImage: "lock.shield")
+                }
+            } footer: {
+                Text("Witness never deletes your recordings from cloud storage itself. But anyone holding your unlocked phone could delete them through that account's own app or website. Learn how to guard against that.")
+            }
+        }
+        .navigationTitle("Privacy")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

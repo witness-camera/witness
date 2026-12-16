@@ -560,7 +560,7 @@ private fun AngleRow(angle: CrewAngle, crew: Crew, isMine: Boolean, onOpen: (Str
  * camera permission from this app. [onFailed] covers a phone without Google
  * Play services, where the invite link can still be pasted.
  */
-private fun scanCode(context: Context, onResult: (String?) -> Unit, onFailed: () -> Unit) {
+internal fun scanCode(context: Context, onResult: (String?) -> Unit, onFailed: () -> Unit) {
     val options = GmsBarcodeScannerOptions.Builder()
         .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
         .build()
@@ -581,7 +581,7 @@ private fun clipboardText(context: Context): String? {
 }
 
 /** Black on white, as a scanner expects; null when the crew is too big for one code. */
-private fun qrBitmap(text: String): ImageBitmap? = runCatching {
+internal fun qrBitmap(text: String): ImageBitmap? = runCatching {
     val hints = mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 2)
     val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, hints)
     val scale = (900 / matrix.width).coerceAtLeast(2)

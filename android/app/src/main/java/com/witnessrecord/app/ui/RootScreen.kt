@@ -47,12 +47,31 @@ fun RootScreen(
         AppState.consumeAutoStart()
         if (!CaptureViewModel.isRecording) {
             if (!CaptureViewModel.hasCapturePermissions) onRequestCapturePermissions()
-            CaptureViewModel.startRecording()
+            // An instant start (tile, widget, assistant) is an emergency: Realtime streams even on free minutes.
+            CaptureViewModel.startRecording(emergency = true)
         }
     }
 
+    // A recording starting (by any path) closes an open watch link.
+    val watchLink by AppState.watchLink.collectAsState()
+    LaunchedEffect(recordingState) {
+        if (recordingState is CaptureViewModel.State.Recording) AppState.closeWatchLink()
+    }
+
+    val incomingContact by AppState.incomingContact.collectAsState()
+
     when {
         recordingState is CaptureViewModel.State.Recording -> BlackoutRecordingScreen()
+
+        incomingContact != null -> AddScannedContactScreen(
+            incoming = incomingContact!!,
+            onFinish = AppState::closeIncomingContact,
+        )
+
+        watchLink != null -> LiveWatchScreen(
+            link = watchLink!!,
+            onClose = AppState::closeWatchLink,
+        )
 
         !onboardingComplete && !autoStartRequested -> OnboardingScreen(
             onRequestCapturePermissions = onRequestCapturePermissions,

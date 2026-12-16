@@ -29,7 +29,17 @@ data class EmergencyContact(
      * neither, and the ping goes out over whichever they have on file.
      */
     val phone: String? = null,
+    /**
+     * The contact's Witness alert handle and public key, when they added you
+     * by QR code or link and their phone has alerts on. Never shown; used to
+     * send them a sealed "streaming live to you" alert.
+     */
+    val pushHandle: String? = null,
+    val pushKey: String? = null,
 ) {
+    /** Whether this contact gets an instant alert in the Witness app. */
+    val hasInstantAlerts: Boolean get() = !pushHandle.isNullOrEmpty() && !pushKey.isNullOrEmpty()
+
     val hasValidEmail: Boolean
         get() {
             val address = email ?: return false

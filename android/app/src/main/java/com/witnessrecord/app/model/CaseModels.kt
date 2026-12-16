@@ -63,6 +63,8 @@ data class CaseItem(
     /** Answers to the checklist, keyed by the prompt's id. */
     val details: Map<String, String> = emptyMap(),
     val notes: List<ItemNote> = emptyList(),
+    /** Pro: what was said, made on the phone from the recording's audio. */
+    val transcript: Transcript? = null,
 ) {
     val isImported: Boolean get() = kind == KIND_FILE
     val isVideo: Boolean get() = kind == KIND_VIDEO
@@ -91,6 +93,28 @@ data class CaseItem(
 data class ItemNote(
     val id: String,
     val createdAt: Long,
+    val text: String,
+)
+
+/**
+ * What was said in a recording, in the language the person chose. Automatic,
+ * and shown as such wherever it appears: it is a way to find a moment, not a
+ * record of what happened.
+ */
+@Serializable
+data class Transcript(
+    /** BCP-47 tag, e.g. "en-US". */
+    val localeIdentifier: String,
+    val createdAt: Long,
+    /** Whether every word was recognised on the phone. Always true on Android. */
+    val onDevice: Boolean = true,
+    val segments: List<TranscriptSegment>,
+)
+
+@Serializable
+data class TranscriptSegment(
+    /** Seconds from the start of the recording. */
+    val start: Double,
     val text: String,
 )
 

@@ -1,6 +1,7 @@
 import SwiftUI
 import GoogleSignIn
 import BackgroundTasks
+import UserNotifications
 
 @main
 struct WitnessRecordApp: App {
@@ -28,7 +29,7 @@ struct WitnessRecordApp: App {
     }
 }
 
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     /// Must match the entry in Info.plist's BGTaskSchedulerPermittedIdentifiers.
     static let uploadFlushTaskID = "com.witnessrecord.uploadflush"
     static let sessionMergeTaskID = "com.witnessrecord.sessionmerge"
@@ -44,6 +45,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // count, since neither Task's scheduling order is actually
         // guaranteed relative to the other.
         MainActor.assumeIsolated { ProUpsellPrompt.shared.recordAppOpened() }
+
+        // "Someone is streaming to you" alerts: tapping one opens the stream.
+        UNUserNotificationCenter.current().delegate = self
+        MainActor.assumeIsolated { PushRegistry.shared.refreshIfRegistered() }
 
         // Registration has to happen before this method returns. Register it
         // later and BGTaskScheduler rejects the identifier for the lifetime of
@@ -62,6 +67,31 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             self?.handleSessionMerge(task)
         }
         return true
+    }
+
+    func application(_ application: UIApplication,
+                     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        MainActor.assumeIsolated { PushRegistry.shared.didRegister(token: deviceToken) }
+    }
+
+    func application(_ application: UIApplication,
+                     didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        MainActor.assumeIsolated { PushRegistry.shared.didFail() }
+    }
+
+    /// A live alert arriving while the app is open still shows as a banner.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        if let link = response.notification.request.content.userInfo["link"] as? String,
+           let url = URL(string: link) {
+            Task { @MainActor in AppState.shared.handleDeepLink(url) }
+        }
+        completionHandler()
     }
 
     func applicationDidEnterBackground(_ application: UIApplication) {

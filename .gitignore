@@ -5,3 +5,11 @@ keystore.properties
 local.properties
 Secrets.xcconfig
 .dev.vars
+__pycache__/
+*.p8
+*.pem
+*.aab
+*.apk
+google-services.json
+build/
+.gradle/

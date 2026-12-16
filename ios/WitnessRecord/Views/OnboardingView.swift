@@ -453,11 +453,14 @@ struct OnboardingView: View {
 
     private func addContact() {
         var contacts = EmergencyContact.load()
+        let email = contactEmail.trimmingCharacters(in: .whitespaces)
+        let id = UUID()
         contacts.append(EmergencyContact(
-            id: UUID(), name: contactName,
-            email: contactEmail.trimmingCharacters(in: .whitespaces),
+            id: id, name: contactName,
+            email: email,
             phone: contactPhone.trimmingCharacters(in: .whitespaces)))
         EmergencyContact.save(contacts)
+        ContactInvite.send(to: email, contactID: id)
         contactName = ""
         contactEmail = ""
         contactPhone = ""

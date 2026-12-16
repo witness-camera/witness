@@ -9,6 +9,11 @@ import com.witnessrecord.app.R
 import com.witnessrecord.app.WitnessApplication
 import com.witnessrecord.app.capture.CaptureSessionController
 import com.witnessrecord.app.capture.RecordingService
+import com.witnessrecord.app.live.LiveStream
+import com.witnessrecord.app.live.RealtimeSettings
+import com.witnessrecord.app.live.RealtimeStatus
+import com.witnessrecord.app.model.EmergencyContact
+import com.witnessrecord.app.service.storage.StorageProviders
 import com.witnessrecord.app.service.AppSettings
 import com.witnessrecord.app.service.CaseLibrary
 import com.witnessrecord.app.service.ChunkStore
@@ -339,7 +344,7 @@ object CaptureViewModel {
                 mic == PackageManager.PERMISSION_GRANTED
         }
 
-    fun startRecording() {
+    fun startRecording(emergency: Boolean = false) {
         if (isRecording) return
 
         if (!hasCapturePermissions) {
@@ -361,6 +366,19 @@ object CaptureViewModel {
         // viewfinderVisible - it has no Home-screen control setting it in
         // advance, so a swap chosen last time has nowhere to be read from.
         _mainViewSwapped.value = false
+
+        // Witness Realtime: decided once, here, so a settings change mid-recording
+        // can't split one recording two ways. Inert until a relay address is built in.
+        val context = WitnessApplication.appContext
+        RealtimeSettings.beginRecording(emergency = emergency, cloudAccountConnected = cloudAccountConnected())
+        controller.liveStreamProvider = { expectsAudio ->
+            LiveStream.startForCurrentRecording(
+                spoolRoot = context.filesDir,
+                contactEmails = RealtimeSettings.contactsForLink(context),
+                expectsAudio = expectsAudio,
+                listener = RealtimeStatus.newListener(),
+            )
+        }
         controller.start()
         _state.value = State.Recording(System.currentTimeMillis())
         startStorageMonitor()
@@ -368,6 +386,10 @@ object CaptureViewModel {
         EventLogger.log("recording.start", location = LocationService.lastLocation)
         UploadManager.recordingDidStart()
     }
+
+    private fun cloudAccountConnected(): Boolean = runCatching {
+        StorageProviders.provider(StorageProviders.selected.value)?.isSignedIn == true
+    }.getOrDefault(false)
 
     fun stopRecording() {
         if (!isRecording) return

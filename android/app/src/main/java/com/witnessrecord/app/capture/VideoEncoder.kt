@@ -31,6 +31,13 @@ class VideoEncoder(
      * is needed here.
      */
     hdr: Boolean = false,
+    /**
+     * A live-stream encoder (Witness Realtime) rather than the recording's: H.264
+     * Main profile with no B-frames, a fixed 1.2 Mbps, and a keyframe every 2
+     * seconds so each segment is one keyframe long. Everything else about it
+     * (surface input, drain loop) is the same as the recording's encoder.
+     */
+    private val live: Boolean = false,
     private val sink: EncoderSink,
 ) {
     /**
@@ -38,7 +45,7 @@ class VideoEncoder(
      * baseline (see [VideoCodec.estimatedBitRate]), matching what the Pro
      * settings page shows the user before they record.
      */
-    private val bitRate: Int = run {
+    private val bitRate: Int = if (live) LIVE_BIT_RATE else run {
         val resolution = com.witnessrecord.app.service.VideoResolution.entries
             .minByOrNull { kotlin.math.abs(it.width.toLong() * it.height - width.toLong() * height) }
             ?: com.witnessrecord.app.service.VideoResolution.HD1080
@@ -61,8 +68,18 @@ class VideoEncoder(
             setInteger(MediaFormat.KEY_FRAME_RATE, frameRate)
             // One keyframe a second: a chunk rotation can only begin on a
             // keyframe, so this bounds how long a rotation has to wait.
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
-            setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, if (live) LIVE_KEYFRAME_SECONDS else 1)
+            if (live && android.os.Build.VERSION.SDK_INT >= 29) setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
+            // Live wants a steady rate to plan the upload around; VBR on the ZTE ran 40% over the target.
+            val cbr = live && runCatching {
+                mediaCodec.codecInfo.getCapabilitiesForType(mime).encoderCapabilities
+                    .isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
+            }.getOrDefault(false)
+            setInteger(
+                MediaFormat.KEY_BITRATE_MODE,
+                if (cbr) MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
+                else MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR,
+            )
             if (hdr) {
                 // Signals the container's transfer characteristics as HLG, so
                 // playback and grading tools treat the footage as the wide
@@ -77,6 +94,7 @@ class VideoEncoder(
         val profile = when {
             hdr && mime == MediaFormat.MIMETYPE_VIDEO_HEVC -> MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10
             mime == MediaFormat.MIMETYPE_VIDEO_HEVC -> MediaCodecInfo.CodecProfileLevel.HEVCProfileMain
+            live -> MediaCodecInfo.CodecProfileLevel.AVCProfileMain
             else -> MediaCodecInfo.CodecProfileLevel.AVCProfileHigh
         }
         // Falls back to the plainest profile the codec offers if the
@@ -152,5 +170,10 @@ class VideoEncoder(
         runCatching { mediaCodec.stop() }
         runCatching { mediaCodec.release() }
         runCatching { inputSurface.release() }
+    }
+
+    companion object {
+        const val LIVE_BIT_RATE = 1_200_000
+        const val LIVE_KEYFRAME_SECONDS = 2
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Image
@@ -148,6 +149,7 @@ internal fun ItemRow(item: CaseItem, modifier: Modifier = Modifier) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (item.timestamped) Badge(Icons.Filled.VerifiedUser, stringResource(R.string.item_time_stamped), WitnessGreen)
                 if (item.isImported) Badge(Icons.Filled.SaveAlt, stringResource(R.string.item_imported), SecondaryLabel)
+                if (item.transcript != null) Badge(Icons.Filled.ClosedCaption, stringResource(R.string.transcribed_badge), SecondaryLabel)
             }
         }
     }

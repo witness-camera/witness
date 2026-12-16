@@ -10,6 +10,7 @@ struct CasesView: View {
 
     @ObservedObject private var library = CaseLibrary.shared
     @ObservedObject private var pro = ProEntitlement.shared
+    @ObservedObject private var streams = SavedStreams.shared
     @State private var query = ""
     @State private var showNewCase = false
     @State private var newCaseTitle = ""
@@ -79,6 +80,15 @@ struct CasesView: View {
             } else if !query.isEmpty {
                 searchResults
             } else {
+                if !streams.all.isEmpty {
+                    Section {
+                        ForEach(streams.all) { LiveStreamRow(stream: $0) }
+                    } header: {
+                        Label("Live streams", systemImage: "dot.radiowaves.left.and.right")
+                    } footer: {
+                        Text("Each stream stays watchable for 30 days. Only people with its link can watch.")
+                    }
+                }
                 Section {
                     if library.cases.isEmpty {
                         Button { showNewCase = true } label: {

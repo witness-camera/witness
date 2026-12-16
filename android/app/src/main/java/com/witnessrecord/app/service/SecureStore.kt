@@ -44,6 +44,15 @@ object SecureStore {
          */
         WEBDAV_PASSWORD("com.witnessrecord.webdav.password"),
         DROPBOX_REFRESH_TOKEN("com.witnessrecord.dropbox.refreshToken"),
+        /** Saved Realtime watch links: each one carries the key that unlocks its video. */
+        LIVE_STREAMS("com.witnessrecord.live.streams"),
+        /** Play purchase tokens for the Realtime subscription, sent to the relay so it can check them with Google. */
+        REALTIME_PURCHASES("com.witnessrecord.live.purchases"),
+        /** This phone's P-256 key for sealed live alerts (PKCS#8, base64). */
+        PUSH_PRIVATE_KEY("com.witnessrecord.push.privateKey"),
+        /** The relay handle and secret this phone registered for alerts. */
+        PUSH_HANDLE("com.witnessrecord.push.handle"),
+        PUSH_SECRET("com.witnessrecord.push.secret"),
     }
 
     private const val KEY_ALIAS = "witness_secure_v1"

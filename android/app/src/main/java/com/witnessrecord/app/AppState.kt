@@ -66,6 +66,28 @@ object AppState {
         _crewLinkOpened.value = false
     }
 
+    /**
+     * The Realtime watch link to show, or null. It carries the decryption key
+     * in its #fragment, so it lives only in memory and is never logged.
+     */
+    private val _watchLink = MutableStateFlow<String?>(null)
+    val watchLink: StateFlow<String?> = _watchLink.asStateFlow()
+
+    fun closeWatchLink() {
+        _watchLink.value = null
+    }
+
+    /**
+     * A contact link someone shared (their QR, or "Invite to instant alerts"),
+     * waiting to be confirmed. The one-time key is in it, so memory only.
+     */
+    private val _incomingContact = MutableStateFlow<com.witnessrecord.app.live.ContactExchange.Incoming?>(null)
+    val incomingContact: StateFlow<com.witnessrecord.app.live.ContactExchange.Incoming?> = _incomingContact.asStateFlow()
+
+    fun closeIncomingContact() {
+        _incomingContact.value = null
+    }
+
     fun handleIntent(intent: Intent?) {
         if (isInstantStart(intent)) {
             requestImmediateRecording()
@@ -74,6 +96,20 @@ object AppState {
         // A crew invite: the web link a message carries, or the app's own
         // scheme the web page forwards to. The crew is in the fragment.
         val data = intent?.data ?: return
+        // A Witness Realtime watch link: shown full screen in the app. Never
+        // over a recording in progress - the tap is simply ignored then.
+        if (intent.action == Intent.ACTION_VIEW) {
+            com.witnessrecord.app.live.WatchLink.fromUri(data)?.let { link ->
+                if (!isRecording) _watchLink.value = link
+                return
+            }
+        }
+        if (intent.action == Intent.ACTION_VIEW) {
+            com.witnessrecord.app.live.ContactExchange.parse(data.toString())?.let { incoming ->
+                if (!isRecording) _incomingContact.value = incoming
+                return
+            }
+        }
         if (intent.action == Intent.ACTION_VIEW && data.isCrewLink) {
             val crew = com.witnessrecord.app.service.CrewLink.parse(fromText = data.toString()) ?: return
             com.witnessrecord.app.service.CrewStore.receive(crew)

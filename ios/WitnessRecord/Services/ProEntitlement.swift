@@ -34,6 +34,24 @@ final class ProEntitlement: ObservableObject {
     /// Every identifier that grants the one-time entitlement, current or past.
     static let lifetimeProductIDs = [lifetimeProductID, legacyLifetimeProductID]
 
+    // MARK: Witness Realtime (spec: Witness_Realtime_Spec.md §8)
+    //
+    // Pro is on-device features, so it can be bought once. Realtime is a
+    // service with running server costs, so it is always a subscription.
+    //
+    // App Store Connect: Realtime monthly/yearly are their own subscription
+    // group ("Witness Realtime"), separate from Pro. Realtime does not unlock
+    // Pro and Pro does not unlock Realtime; someone who wants both buys both.
+    static let realtimeMonthlyProductID = "com.witnessrecord.app.live.monthly"
+    static let realtimeYearlyProductID = "com.witnessrecord.app.live.yearly"
+    static let realtimePlanProductIDs = [realtimeMonthlyProductID, realtimeYearlyProductID]
+
+    /// Whether this account can stream with Witness Realtime beyond the free
+    /// monthly minutes.
+    @Published private(set) var isRealtime = false
+    @Published private(set) var realtimeMonthly: Product?
+    @Published private(set) var realtimeYearly: Product?
+
     @Published private(set) var isPro = false
     /// True when the current entitlement came from the one-time purchase
     /// rather than the subscription — so the UI can stop offering to
@@ -45,12 +63,15 @@ final class ProEntitlement: ObservableObject {
     /// Set when neither product could be reached, so the paywall can say so
     /// rather than showing an empty price.
     @Published private(set) var storeUnavailable = false
+    /// The store answered but returned neither Realtime plan.
+    @Published private(set) var realtimeUnavailable = false
 
     private var updatesTask: Task<Void, Never>?
 
     private init() {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "debugForcePro") { isPro = true }
+        if UserDefaults.standard.bool(forKey: "debugForceLifetime") { isPro = true; isLifetime = true }
         #endif
         // Catches renewals, refunds, and purchases made on another device.
         updatesTask = Task { [weak self] in
@@ -102,23 +123,30 @@ final class ProEntitlement: ObservableObject {
     func loadProducts() async {
         do {
             let products = try await Product.products(
-                for: [Self.monthlyProductID, Self.lifetimeProductID])
+                for: [Self.monthlyProductID, Self.lifetimeProductID,
+                      Self.realtimeMonthlyProductID, Self.realtimeYearlyProductID])
             monthly = products.first { $0.id == Self.monthlyProductID }
             lifetime = products.first { $0.id == Self.lifetimeProductID }
+            realtimeMonthly = products.first { $0.id == Self.realtimeMonthlyProductID }
+            realtimeYearly = products.first { $0.id == Self.realtimeYearlyProductID }
             // Either one missing is a real configuration problem worth
             // knowing about, but the paywall can still sell whichever one
             // did load — only silent when both are unreachable.
-            storeUnavailable = products.isEmpty
+            storeUnavailable = monthly == nil && lifetime == nil
+            realtimeUnavailable = realtimeMonthly == nil && realtimeYearly == nil
             productDiagnostics = """
-            Store: \(products.count) of 2 products returned
+            Store: \(products.count) of 4 products returned
             \(Self.monthlyProductID): \(monthly.map { "OK \($0.displayPrice)" } ?? "NOT RETURNED")
             \(Self.lifetimeProductID): \(lifetime.map { "OK \($0.displayPrice)" } ?? "NOT RETURNED")
+            \(Self.realtimeMonthlyProductID): \(realtimeMonthly.map { "OK \($0.displayPrice)" } ?? "NOT RETURNED")
+            \(Self.realtimeYearlyProductID): \(realtimeYearly.map { "OK \($0.displayPrice)" } ?? "NOT RETURNED")
             """
             await EventLogger.shared.log(
                 "storekit.products_loaded",
                 detail: "monthly=\(monthly != nil) lifetime=\(lifetime != nil)")
         } catch {
             storeUnavailable = true
+            realtimeUnavailable = true
             productDiagnostics = "Store: request failed — \(error.localizedDescription)"
             await EventLogger.shared.log(
                 "storekit.products_failed", detail: error.localizedDescription)
@@ -155,20 +183,34 @@ final class ProEntitlement: ObservableObject {
     /// so that check simply never applies to it.
     private static func entitles(_ transaction: Transaction) -> Bool {
         guard transaction.productID == Self.monthlyProductID
-                || Self.lifetimeProductIDs.contains(transaction.productID),
-              transaction.revocationDate == nil else { return false }
+                || Self.lifetimeProductIDs.contains(transaction.productID)
+        else { return false }
+        return isActive(transaction)
+    }
+
+    /// Not revoked and not expired — for any product.
+    private static func isActive(_ transaction: Transaction) -> Bool {
+        guard transaction.revocationDate == nil else { return false }
         if let expiry = transaction.expirationDate, expiry <= Date() { return false }
         return true
+    }
+
+    /// Every product this type ever needs to look up.
+    private static var allProductIDs: [String] {
+        [monthlyProductID] + lifetimeProductIDs + realtimePlanProductIDs
     }
 
     /// Re-reads the current entitlement from StoreKit.
     func refreshEntitlement() async {
         var entitled = false
         var lifetime = false
+        var realtimePlan = false
         var lines: [String] = []
         for await result in Transaction.currentEntitlements {
             lines.append(Self.describe(result))
-            guard let transaction = Self.entitlingTransaction(from: result) else { continue }
+            guard let transaction = Self.entitlingTransaction(from: result),
+                  Self.isActive(transaction) else { continue }
+            if Self.realtimePlanProductIDs.contains(transaction.productID) { realtimePlan = true }
             guard Self.entitles(transaction) else { continue }
             entitled = true
             if Self.lifetimeProductIDs.contains(transaction.productID) { lifetime = true }
@@ -179,18 +221,20 @@ final class ProEntitlement: ObservableObject {
         // is a second, equally Apple-signed source: same verification, same
         // expiry and revocation checks, so it can only ever agree with a
         // real entitlement, never invent one.
-        if !entitled {
-            let ids = [Self.monthlyProductID] + Self.lifetimeProductIDs
-            for id in ids {
+        if !entitled || !realtimePlan {
+            for id in Self.allProductIDs {
                 guard let result = await Transaction.latest(for: id) else { continue }
                 lines.append("latest: " + Self.describe(result))
                 guard let transaction = Self.entitlingTransaction(from: result),
-                      Self.entitles(transaction) else { continue }
+                      Self.isActive(transaction) else { continue }
+                if Self.realtimePlanProductIDs.contains(id) { realtimePlan = true }
+                guard Self.entitles(transaction) else { continue }
                 entitled = true
                 if Self.lifetimeProductIDs.contains(transaction.productID) { lifetime = true }
             }
         }
         apply(entitled: entitled, lifetime: lifetime)
+        applyRealtime(realtimePlan)
         let listing = lines.isEmpty ? "No current entitlements listed." : lines.joined(separator: "\n")
         entitlementDiagnostics = """
         Entitlements (now \(Date().formatted(date: .omitted, time: .standard))):
@@ -208,11 +252,24 @@ final class ProEntitlement: ObservableObject {
         // Simulator testing of Pro screens without a sandbox purchase.
         if UserDefaults.standard.bool(forKey: "debugForcePro") { entitled = true }
         #endif
+        var lifetime = lifetime
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "debugForceLifetime") { entitled = true; lifetime = true }
+        #endif
         isPro = entitled
         isLifetime = entitled && lifetime
         // Mirrored for the capture pipeline, which reads the gate off the
         // main actor and can't await this actor-isolated state.
         UserDefaults.standard.set(entitled, forKey: AppSettings.proEntitledKey)
+    }
+
+    private func applyRealtime(_ entitled: Bool) {
+        var entitled = entitled
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "debugForceRealtime") { entitled = true }
+        #endif
+        isRealtime = entitled
+        UserDefaults.standard.set(entitled, forKey: AppSettings.realtimeEntitledKey)
     }
 
     /// Returns true when the purchase completed and the entitlement is live.
@@ -242,12 +299,19 @@ final class ProEntitlement: ObservableObject {
                 // happened to refresh it.
                 let isLifetimePurchase = Self.lifetimeProductIDs.contains(transaction.productID)
                 if Self.entitles(transaction) { apply(entitled: true, lifetime: isLifetimePurchase) }
+                if Self.realtimePlanProductIDs.contains(transaction.productID) {
+                    applyRealtime(true)
+                }
                 await refreshEntitlement()
                 // A refresh that lags must not undo what the purchase just
                 // established; the listener below corrects it if it truly
                 // isn't entitled.
                 if !isPro, Self.entitles(transaction) {
                     apply(entitled: true, lifetime: isLifetimePurchase)
+                }
+                if Self.realtimePlanProductIDs.contains(transaction.productID) {
+                    if !isRealtime { applyRealtime(true) }
+                    return isRealtime
                 }
                 return isPro
             case .pending, .userCancelled:

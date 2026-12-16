@@ -9,6 +9,7 @@ import StoreKit
 struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var pro = ProEntitlement.shared
+    @State private var showRealtime = false
 
     private let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
     // witnessrecord.app 301s here, so this keeps working for any build that
@@ -60,6 +61,24 @@ struct PaywallView: View {
                         .foregroundStyle(.white.opacity(0.5))
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 22)
+
+                    if RealtimeSettings.isAvailable {
+                        Button { showRealtime = true } label: {
+                            HStack(spacing: 10) {
+                                LiveMark()
+                                Text("Want live streaming too? See Witness Realtime")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right").foregroundStyle(.white.opacity(0.5))
+                            }
+                            .padding(14)
+                            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                        }
+                        .padding(.top, 22)
+                        .sheet(isPresented: $showRealtime) { RealtimePaywallView() }
+                    }
 
                     Spacer(minLength: 32)
 

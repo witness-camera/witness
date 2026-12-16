@@ -85,6 +85,39 @@
                 <data android:scheme="https" android:host="witnesscamera.com" android:pathPrefix="/crew" />
             </intent-filter>
 
+            <!-- A Witness Realtime watch link: the verified App Link a message
+                 carries (needs relay.witnesscamera.com/.well-known/assetlinks.json
+                 to list this app's signing certificate), and the app's own
+                 scheme the watch page's "Open" button uses. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="relay.witnesscamera.com" android:pathPrefix="/live/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="witnessrecord" android:host="live" />
+            </intent-filter>
+
+            <!-- A contact link (someone's QR code, or an invite to instant
+                 alerts): the relay's /c/ page, and the app's own scheme that
+                 page's "Open in Witness" button uses. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="relay.witnesscamera.com" android:pathPrefix="/c/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="witnessrecord" android:host="contact" />
+            </intent-filter>
+
             <!-- Dropbox OAuth redirect. Same URI as the iOS build; see
                  DropboxAuthService for what has to be registered where. -->
             <intent-filter>
@@ -118,6 +151,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity-alias>
+
+        <!-- Instant alerts from contacts (Firebase Cloud Messaging). -->
+        <service
+            android:name=".live.LiveAlertService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <service
             android:name=".capture.RecordingService"

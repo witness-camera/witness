@@ -16,6 +16,7 @@ import com.witnessrecord.app.model.EvidenceCase
 import com.witnessrecord.app.model.ItemNote
 import com.witnessrecord.app.model.ItemRecord
 import com.witnessrecord.app.model.SessionManifest
+import com.witnessrecord.app.model.Transcript
 import com.witnessrecord.app.service.storage.StorageProviders
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -449,15 +450,23 @@ object CaseLibrary {
 
     // MARK: - Search
 
-    data class SearchHit(val itemID: String, val text: String, val isNote: Boolean)
+    /** [time] is where in the recording the words were said, for a transcript hit. */
+    data class SearchHit(val itemID: String, val text: String, val isNote: Boolean, val time: Double? = null)
 
-    /** Titles, notes and details containing [query], ignoring case and accents. */
+    fun setTranscript(itemID: String, transcript: Transcript) {
+        update(itemID) { it.copy(transcript = transcript) }
+    }
+
+    /** Titles, transcripts, notes and details containing [query], ignoring case and accents. */
     fun search(query: String): List<SearchHit> {
         val q = fold(query.trim())
         if (q.length < 2) return emptyList()
         val hits = mutableListOf<SearchHit>()
         for (item in _items.value.sortedByDescending { it.createdAt }) {
             item.title?.takeIf { fold(it).contains(q) }?.let { hits.add(SearchHit(item.id, it, false)) }
+            for (segment in item.transcript?.segments.orEmpty()) {
+                if (fold(segment.text).contains(q)) hits.add(SearchHit(item.id, segment.text, false, segment.start))
+            }
             for (note in item.notes) if (fold(note.text).contains(q)) hits.add(SearchHit(item.id, note.text, true))
             for (value in item.details.values) if (fold(value).contains(q)) hits.add(SearchHit(item.id, value, false))
         }

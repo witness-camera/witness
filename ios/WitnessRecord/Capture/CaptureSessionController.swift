@@ -120,6 +120,17 @@ final class CaptureSessionController: NSObject {
     /// throughput budget. Heavier settings keep merging after the fact.
     private var liveSessionWriters: [CameraSource: ChunkWriter] = [:]
     private var liveSessionWriterAttempted: Set<CameraSource> = []
+
+    /// Witness Realtime (proof of concept): a 2 s segment stream of the
+    /// primary camera for the live relay. Nil unless a relay is configured.
+    private var realtimeUploader: LiveUploader?
+    private var realtimeSegmenter: LiveSegmenter?
+    private var realtimeAttempted = false
+    /// Two-camera recordings: the front camera goes into the live stream as
+    /// a picture-in-picture inset. The latest front frame is held here until
+    /// the next back frame is composited.
+    private var realtimeCompositor: LivePiPCompositor?
+    private var latestFrontFrame: (buffer: CVPixelBuffer, at: CFAbsoluteTime)?
     /// One renderer per camera, not shared: each caches its last-drawn text
     /// image by (text, frame size), and back/front frames interleaving
     /// through a single shared renderer would invalidate that cache on
@@ -225,6 +236,11 @@ final class CaptureSessionController: NSObject {
                 isCapturing = true
                 liveSessionWriters.removeAll()
                 liveSessionWriterAttempted.removeAll()
+                realtimeUploader = LiveUploader.makeForCurrentRecording()
+                realtimeSegmenter = nil
+                realtimeAttempted = false
+                realtimeCompositor = nil
+                latestFrontFrame = nil
                 finishedSessionVideos.removeAll()
                 systemDroppedFrames.removeAll()
                 // Decided once, here, rather than per frame: a settings change
@@ -344,7 +360,7 @@ final class CaptureSessionController: NSObject {
     private var configuredSignature = ""
 
     private static func currentSettingsSignature() -> String {
-        "\(AppSettings.lensPreference.rawValue)|\(AppSettings.dualCameraEnabled)"
+        "\(AppSettings.lensPreference.rawValue)|\(AppSettings.dualCameraEnabled)|\(AppSettings.frontCameraOnly)"
         + "|\(AppSettings.videoResolution.rawValue)|\(AppSettings.videoFrameRate.rawValue)"
         + "|\(AppSettings.logRecordingEnabled)|\(AppSettings.videoCodec.rawValue)"
             + "|\(AppSettings.stabilization.rawValue)"
@@ -364,7 +380,9 @@ final class CaptureSessionController: NSObject {
         // Pro capture and dual-camera can't coexist: multi-cam formats top out
         // well below 4K/60 and don't offer Apple Log, so honouring both would
         // mean quietly discarding whichever the user cares about more.
+        let frontOnly = AppSettings.frontCameraOnly
         let wantDual = AppSettings.dualCameraEnabled
+            && !frontOnly
             && Self.isDualCameraSupported
             && !AppSettings.usesProCapture
             && !AppSettings.stealthLandscapeEnabled
@@ -385,7 +403,7 @@ final class CaptureSessionController: NSObject {
         // setting is a deliberate, Pro-only choice — and fall back to
         // whatever else is configured when this device or format can't do it.
         if AppSettings.dualLensEnabled && !AppSettings.usesProCapture
-            && !AppSettings.stealthLandscapeEnabled,
+            && !AppSettings.stealthLandscapeEnabled && !frontOnly,
            let wide = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
            let ultra = AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back),
            Self.isRearPairSupported {
@@ -944,6 +962,16 @@ final class CaptureSessionController: NSObject {
     /// zoom factor — giving gapless, optical lens switching just like the
     /// Camera app. Falls back to physical lenses.
     static func singleCamCandidates() -> [AVCaptureDevice] {
+        // Front only: the selfie camera takes the single-camera slot. If it
+        // can't be had, the rear camera still records rather than nothing.
+        if AppSettings.frontCameraOnly,
+           let front = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) {
+            return [front] + rearSingleCamCandidates()
+        }
+        return rearSingleCamCandidates()
+    }
+
+    private static func rearSingleCamCandidates() -> [AVCaptureDevice] {
         let triple = AVCaptureDevice.default(.builtInTripleCamera, for: .video, position: .back)
         let dualWide = AVCaptureDevice.default(.builtInDualWideCamera, for: .video, position: .back)
         let ultraWide = AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back)
@@ -1409,6 +1437,14 @@ final class CaptureSessionController: NSObject {
         // their encoded size always matches the frames actually delivered.
 
         guard sessionEnding, let group else { return }
+        if let segmenter = realtimeSegmenter {
+            let uploader = realtimeUploader
+            segmenter.finish { uploader?.finish() }
+        } else {
+            realtimeUploader?.finish()
+        }
+        realtimeSegmenter = nil
+        realtimeUploader = nil
         finishLiveSessionWriters(sessionID: sessionID, group: group)
         group.notify(queue: dataQueue) { [weak self] in
             guard let self else { return }
@@ -1637,6 +1673,7 @@ extension CaptureSessionController: AVCaptureVideoDataOutputSampleBufferDelegate
             for writer in liveSessionWriters.values {
                 writer.append(sampleBuffer, isVideo: false)
             }
+            realtimeSegmenter?.append(sampleBuffer, isVideo: false)
             return
         }
 
@@ -1683,6 +1720,51 @@ extension CaptureSessionController: AVCaptureVideoDataOutputSampleBufferDelegate
                     camera: camera, sampleBuffer: sampleBuffer, location: chunkStartLocation)
             }
             liveSessionWriters[camera]?.append(sampleBuffer, isVideo: true)
+        }
+
+        if isFront, realtimeUploader != nil, let pb = CMSampleBufferGetImageBuffer(sampleBuffer) {
+            latestFrontFrame = (pb, CFAbsoluteTimeGetCurrent())
+        }
+
+        if !isFront, let uploader = realtimeUploader {
+            // Created once, on the primary camera's first frame, sized to it.
+            if !realtimeAttempted, let format = CMSampleBufferGetFormatDescription(sampleBuffer) {
+                realtimeAttempted = true
+                let dims = CMVideoFormatDescriptionGetDimensions(format)
+                do {
+                    let segmenter = try LiveSegmenter(sourceWidth: Int(dims.width), sourceHeight: Int(dims.height))
+                    if dualMode {
+                        let size = LiveSegmenter.streamSize(sourceWidth: Int(dims.width),
+                                                            sourceHeight: Int(dims.height))
+                        realtimeCompositor = LivePiPCompositor(width: size.width, height: size.height)
+                    }
+                    segmenter.onSegment = { data, isInit, codecs, duration in
+                        uploader.enqueue(data, isInit: isInit, codecs: codecs, duration: duration)
+                    }
+                    realtimeSegmenter = segmenter
+                } catch {
+                    Task { await EventLogger.shared.log("realtime.segmenter_unavailable",
+                                                        detail: error.localizedDescription) }
+                }
+            }
+            // Front inset only while front frames are fresh (under half a
+            // second old); otherwise, or on any failure, the plain back frame.
+            var liveFrame = sampleBuffer
+            if let compositor = realtimeCompositor,
+               let front = latestFrontFrame, CFAbsoluteTimeGetCurrent() - front.at < 0.5,
+               let back = CMSampleBufferGetImageBuffer(sampleBuffer),
+               let composed = compositor.compose(back: back, front: front.buffer),
+               let wrapped = Self.rewrap(sampleBuffer, with: composed) {
+                liveFrame = wrapped
+            }
+            realtimeSegmenter?.append(liveFrame, isVideo: true)
+            // A free user's minutes ran out: stop Realtime only. The chunk
+            // writers below carry on, so recording and cloud upload don't.
+            if uploader.quotaExhausted, let segmenter = realtimeSegmenter {
+                realtimeSegmenter = nil
+                realtimeUploader = nil
+                segmenter.finish { uploader.finish() }
+            }
         }
 
         if let writer = isFront ? frontWriter : backWriter {

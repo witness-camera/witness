@@ -110,7 +110,7 @@ fun ProSettingsScreen(onDismiss: () -> Unit) {
     }
 
     val usesProCapture = resolution != VideoResolution.HD1080 || frameRate != VideoFrameRate.FPS30 ||
-        hdrEnabled || codec != VideoCodec.H264
+        hdrEnabled || codec != VideoCodec.H264 || stealthLandscape
 
     Scaffold(
         containerColor = Color.Black,
@@ -312,6 +312,8 @@ fun ProSettingsScreen(onDismiss: () -> Unit) {
                                 frameRate = VideoFrameRate.FPS30
                                 codec = VideoCodec.H264
                                 hdrEnabled = false
+                                stealthLandscape = false
+                                Prefs.setBool(AppSettings.stealthLandscapeKey, false)
                                 Prefs.setString(AppSettings.videoResolutionKey, VideoResolution.HD1080.wire)
                                 Prefs.shared.edit().putInt(AppSettings.videoFrameRateKey, VideoFrameRate.FPS30.fps).apply()
                                 Prefs.setString(AppSettings.videoCodecKey, VideoCodec.H264.wire)

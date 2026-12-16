@@ -174,6 +174,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         CaptureViewModel.appMovedToForeground()
         AppSettings.refreshCloudAccountConnected()
+        // Replies to pairing links sent by email or message.
+        lifecycleScope.launch { com.witnessrecord.app.live.PendingInvites.collect() }
     }
 
     // MARK: - Screen

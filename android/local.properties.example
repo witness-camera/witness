@@ -4,3 +4,21 @@ sdk.dir=/path/to/Android/sdk
 # Your own Dropbox app key (Dropbox App Console, PKCE, redirect URI
 # witnessrecord://dropbox-auth). Leave empty to build without Dropbox.
 DROPBOX_APP_KEY=
+
+# The Witness Realtime relay (https://host, no trailing path). Leave empty to
+# hide Realtime entirely.
+REALTIME_RELAY_URL=
+
+# Google Cloud project number linked to the app (Play Console > Test and release > App integrity > Play Integrity API).
+# Used for the free-minutes check. Leave empty to send no integrity token.
+PLAY_CLOUD_PROJECT_NUMBER=
+
+# Firebase Cloud Messaging, for instant alerts (Firebase console > Project
+# settings > Your apps > the Android app com.witnessrecord.app). Not secrets.
+# Leave empty to build without alerts (contacts still get the email).
+FCM_APP_ID=
+# App ID of com.witnessrecord.app.test, for test builds installed beside the Play app.
+FCM_APP_ID_TEST=
+FCM_API_KEY=
+FCM_PROJECT_ID=
+FCM_SENDER_ID=

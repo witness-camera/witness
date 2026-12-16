@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -127,6 +128,7 @@ fun CasesScreen(onClose: () -> Unit) {
                 onOpenCase = { path = path + Place.OneCase(it) },
                 onOpenItem = { path = path + Place.OneItem(it) },
                 onRecordAudio = { recordingAudioFor = null; audioOpen = true },
+                onPaywall = { showPaywall = true },
             )
         }
 
@@ -146,7 +148,10 @@ private fun CasesList(
     onOpenCase: (String) -> Unit,
     onOpenItem: (String) -> Unit,
     onRecordAudio: () -> Unit,
+    onPaywall: () -> Unit,
 ) {
+    val isPro by ProEntitlement.isPro.collectAsState()
+    val liveStreams by com.witnessrecord.app.live.SavedStreams.all.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var showNewCase by remember { mutableStateOf(false) }
     var filing by remember { mutableStateOf<String?>(null) }
@@ -191,9 +196,19 @@ private fun CasesList(
                 shape = RoundedCornerShape(12.dp),
             )
 
-            if (query.isNotBlank()) {
+            if (query.isNotBlank() && !isPro) {
+                SearchLocked(onPaywall)
+            } else if (query.isNotBlank()) {
                 SearchResults(query, onOpenItem)
             } else {
+                if (liveStreams.isNotEmpty()) {
+                    CaseSection(
+                        header = stringResource(R.string.rt_streams_title),
+                        footer = stringResource(R.string.rt_streams_cases_footer),
+                    ) {
+                        liveStreams.forEach { LiveStreamRow(it) }
+                    }
+                }
                 CaseSection(
                     header = stringResource(R.string.cases_title),
                     footer = stringResource(R.string.cases_footer),
@@ -290,6 +305,27 @@ private fun CaseRow(evidenceCase: EvidenceCase, count: Int, onClick: () -> Unit,
     }
 }
 
+/** Searching what was said is a Pro feature: shown in place of results for anyone without it. */
+@Composable
+private fun SearchLocked(onPaywall: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Icons.Filled.Lock, null, tint = WitnessRed)
+        Text(stringResource(R.string.search_locked_title), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(
+            stringResource(R.string.search_locked_body), fontSize = 14.sp, color = SecondaryLabel,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        androidx.compose.material3.Button(
+            onClick = onPaywall,
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = WitnessRed),
+        ) { Text(stringResource(R.string.pro_unlock_title), color = Color.White) }
+    }
+}
+
 @Composable
 private fun SearchResults(query: String, onOpenItem: (String) -> Unit) {
     val hits = CaseLibrary.search(query)
@@ -309,7 +345,12 @@ private fun SearchResults(query: String, onOpenItem: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth().clickable { onOpenItem(item.id) }.padding(vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(itemTitle(item), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(itemTitle(item), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    hit.time?.let {
+                        Text(clock(it.toLong()), fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = WitnessRed)
+                    }
+                }
                 Text(hit.text, fontSize = 14.sp, color = SecondaryLabel, maxLines = 3)
             }
         }

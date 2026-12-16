@@ -1,5 +1,7 @@
 package com.witnessrecord.app
 
+import kotlinx.coroutines.launch
+
 import android.app.Application
 import android.content.Context
 import androidx.work.Configuration
@@ -33,6 +35,13 @@ class WitnessApplication : Application() {
 
         ProEntitlement.initialize(this)
 
+        // Instant alerts from contacts: Firebase from the build's settings,
+        // and a silent token refresh if this phone already registered.
+        com.witnessrecord.app.live.PushRegistry.initialize(this)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            com.witnessrecord.app.live.PushRegistry.refreshIfRegistered(this@WitnessApplication)
+        }
+
         WorkManager.initialize(
             this,
             Configuration.Builder()
@@ -52,5 +61,10 @@ class WitnessApplication : Application() {
     companion object {
         lateinit var appContext: Context
             private set
+
+        /** For short fire-and-forget work that must outlive a screen (e.g. an invite email). */
+        val backgroundScope = kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
+        )
     }
 }

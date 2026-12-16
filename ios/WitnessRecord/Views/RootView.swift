@@ -23,17 +23,35 @@ struct RootView: View {
                 HomeView()
             }
         }
+        // A watch link someone sent: watch it here instead of in Safari.
+        // Never over a recording in progress.
+        .fullScreenCover(item: Binding(
+            get: { capture.isRecording ? nil : appState.watchLink },
+            set: { appState.watchLink = $0 })) { link in
+            LiveWatchView(link: link)
+        }
+        .sheet(item: Binding(
+            get: { capture.isRecording ? nil : appState.incomingContact },
+            set: { appState.incomingContact = $0 })) { incoming in
+            NavigationStack {
+                AddScannedContactView(incoming: incoming) { appState.incomingContact = nil }
+                    .navigationTitle("Add emergency contact")
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+            .preferredColorScheme(.dark)
+        }
         .onChange(of: appState.autoStartRequested) { _, requested in
             guard requested else { return }
             appState.autoStartRequested = false
             if !capture.isRecording {
-                Task { await capture.startRecording() }
+                Task { await capture.startRecording(emergency: true) }
             }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 AppSettings.refreshCloudAccountConnected()
                 CrewCloud.shared.syncNow()
+                Task { await PendingInvites.collect() }
             }
         }
         .onAppear {
@@ -42,7 +60,7 @@ struct RootView: View {
             // flag before this view exists.
             if appState.autoStartRequested {
                 appState.autoStartRequested = false
-                Task { await capture.startRecording() }
+                Task { await capture.startRecording(emergency: true) }
             }
         }
     }

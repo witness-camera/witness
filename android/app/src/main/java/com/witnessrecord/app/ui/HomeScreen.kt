@@ -151,6 +151,8 @@ fun HomeScreen(
     var showStoragePicker by remember { mutableStateOf(false) }
     var showWebDAVSetup by remember { mutableStateOf(false) }
     var showUploadQueue by remember { mutableStateOf(false) }
+    var showRealtimeAbout by remember { mutableStateOf(false) }
+    val realtimePrompt by com.witnessrecord.app.live.RealtimeStatus.prompt.collectAsState()
     var pendingConnect by remember { mutableStateOf<StorageProviderID?>(null) }
     var signInError by remember { mutableStateOf<String?>(null) }
 
@@ -194,6 +196,18 @@ fun HomeScreen(
     }
     if (showUploadQueue) {
         UploadQueueScreen(onDismiss = { showUploadQueue = false })
+        return
+    }
+    // Opened from the LIVE switch, or by itself once a recording has used up
+    // part of the free monthly minutes.
+    if (showRealtimeAbout || realtimePrompt != null) {
+        RealtimeAboutScreen(
+            prompt = realtimePrompt,
+            onDismiss = {
+                showRealtimeAbout = false
+                com.witnessrecord.app.live.RealtimeStatus.dismissPrompt()
+            },
+        )
         return
     }
 
@@ -387,6 +401,10 @@ fun HomeScreen(
                 checked = viewfinderVisible,
                 onCheckedChange = { CaptureViewModel.setViewfinderPreference(it) },
             )
+
+            // Nothing here until a relay is built in.
+            Spacer(Modifier.size(12.dp))
+            RealtimeRecordSwitch(onOpenAbout = { showRealtimeAbout = true })
 
             (recordingState as? CaptureViewModel.State.Failed)?.let { failed ->
                 Spacer(Modifier.size(16.dp))

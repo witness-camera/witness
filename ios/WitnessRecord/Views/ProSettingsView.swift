@@ -207,6 +207,9 @@ struct ProSettingsView: View {
                 }
 
                 diagnosticsSection
+                #if DEBUG
+                RealtimeDevSection()
+                #endif
 
                 // A lifetime purchase has nothing to manage or cancel —
                 // sending it to the same "Manage subscription" screen as an
@@ -562,3 +565,35 @@ private final class PromoPlayerUIView: UIView {
         }
     }
 }
+
+#if DEBUG
+/// Witness Realtime proof of concept: points recordings at a relay
+/// (`LiveServer/`, run with `npx wrangler dev --ip 0.0.0.0`). Debug builds only.
+private struct RealtimeDevSection: View {
+    @AppStorage(LiveUploader.baseURLKey) private var baseURL = ""
+    @AppStorage(LiveUploader.lastViewerURLKey) private var lastViewer = ""
+
+    var body: some View {
+        Section {
+            TextField(text: $baseURL, prompt: Text(verbatim: "http://192.168.1.x:8787")) {
+                Text(verbatim: "Relay URL")
+            }
+            .keyboardType(.URL)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            if !lastViewer.isEmpty {
+                Text(verbatim: lastViewer)
+                    .font(.footnote.monospaced())
+                    .textSelection(.enabled)
+                Button { UIPasteboard.general.string = lastViewer } label: {
+                    Text(verbatim: "Copy last viewer link")
+                }
+            }
+        } header: {
+            Text(verbatim: "Realtime (dev)")
+        } footer: {
+            Text(verbatim: "When both fields are filled, every recording also streams to the relay. The viewer link is copied to the clipboard when recording starts. Clear the URL to switch it off.")
+        }
+    }
+}
+#endif

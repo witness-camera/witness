@@ -13,6 +13,10 @@ struct EmergencyContact: Codable, Identifiable, Equatable {
     /// `email` — a contact can have either, both, or (until they add one)
     /// neither, and the ping goes out over whichever they have on file.
     var phone: String?
+    /// Set when the contact was added by QR scan and has Witness: their
+    /// relay push handle and public key, for in-app live alerts (PushBox).
+    var pushHandle: String? = nil
+    var pushKey: String? = nil
 
     var hasValidEmail: Bool {
         guard let email else { return false }
@@ -43,5 +47,9 @@ struct EmergencyContact: Codable, Identifiable, Equatable {
         if let data = try? JSONEncoder().encode(contacts) {
             UserDefaults.standard.set(data, forKey: storageKey)
         }
+        // Settings and the Realtime form both edit this list; keep them in step.
+        NotificationCenter.default.post(name: changedNotification, object: nil)
     }
+
+    static let changedNotification = Notification.Name("EmergencyContact.changed")
 }

@@ -25,7 +25,9 @@ import com.witnessrecord.app.model.CameraSource
 import com.witnessrecord.app.service.AppSettings
 import com.witnessrecord.app.service.ChunkStore
 import com.witnessrecord.app.service.CrewStore
+import com.witnessrecord.app.live.LiveStream
 import com.witnessrecord.app.service.EventLogger
+import com.witnessrecord.app.service.VideoCodec
 import com.witnessrecord.app.service.LocationService
 import com.witnessrecord.app.service.Prefs
 import com.witnessrecord.app.service.VideoResolution
@@ -211,6 +213,18 @@ class CaptureSessionController {
         frontPreviewSurface = front
         if (back != null) previewGate?.countDown()
     }
+
+    // MARK: - Witness Realtime
+
+    /**
+     * Asked once per recording, when the back camera's pipeline is being built,
+     * for a live stream to feed (null when this recording doesn't stream). The
+     * argument says whether a microphone is running. Set by the view model.
+     */
+    var liveStreamProvider: ((expectsAudio: Boolean) -> LiveStream?)? = null
+
+    /** The stream being fed, if any. Written on the camera thread, read by the audio drain thread. */
+    @Volatile private var liveStream: LiveStream? = null
 
     // MARK: - Public control
 
@@ -758,7 +772,14 @@ class CaptureSessionController {
         //
         // Stealth landscape always needs it - the strip is cut here - and has
         // no fallback of its own: the caller retries as an ordinary recording.
-        val overlayRenderer = if (AppSettings.timestampBurnInEnabled || stealth) {
+        //
+        // Witness Realtime: for the back camera only, and not in HDR (the live
+        // encoder is 8-bit SDR, which would wash an HLG picture out), a second
+        // 720p encoder is fed from the same renderer. The renderer is needed
+        // for that even when the stamp is off.
+        val wantsLive = camera == CameraSource.BACK && !wantsHdr && liveStreamProvider != null
+        val live = if (wantsLive) startLiveStream(stream, size, outputSize, stealth) else null
+        val overlayRenderer = if (AppSettings.timestampBurnInEnabled || stealth || live != null) {
             runCatching {
                 CameraOverlayRenderer(
                     encoder.inputSurface, outputSize.width, outputSize.height, stream.orientationDegrees,
@@ -774,6 +795,11 @@ class CaptureSessionController {
             return null
         }
         stream.overlayRenderer = overlayRenderer
+        if (live != null) {
+            val liveSize = live.second
+            val attached = overlayRenderer?.attachLive(live.first.inputSurface, liveSize.width, liveSize.height) == true
+            if (!attached) abandonLive(stream)
+        }
         val cameraTargetSurface = overlayRenderer?.cameraInputSurface ?: encoder.inputSurface
 
         val session = createSession(
@@ -793,6 +819,50 @@ class CaptureSessionController {
         // startRepeating logs its own reason.
         stream.close()
         return null
+    }
+
+    /**
+     * Opens this recording's live stream and the 720p encoder that feeds it, or
+     * returns null (and leaves recording untouched) if either can't start.
+     */
+    private fun startLiveStream(
+        stream: Stream, size: Size, outputSize: Size, stealth: Boolean,
+    ): Pair<VideoEncoder, LiveGeometry.Size>? {
+        val provider = liveStreamProvider ?: return null
+        // A retry on another camera starts over; the earlier attempt's stream is let go.
+        liveStream?.abandon()
+        liveStream = null
+        return try {
+            val liveSize = if (stealth) LiveGeometry.liveSizeForStrip(outputSize.width, outputSize.height)
+            else LiveGeometry.liveSize(size.width, size.height, stream.uprightRotation)
+            val stream0 = provider(audioEncoder != null) ?: return null
+            liveStream = stream0
+            // The microphone was started first, so its format is already known.
+            synchronized(writerLock) { audioFormat }?.let { stream0.audioSink.onFormat(it) }
+            val encoder = VideoEncoder(
+                liveSize.width, liveSize.height,
+                frameRate = LiveGeometry.MAX_FPS,
+                codec = VideoCodec.H264,
+                live = true,
+                sink = stream0.videoSink,
+            )
+            encoder.start()
+            stream.liveEncoder = encoder
+            encoder to liveSize
+        } catch (error: Throwable) {
+            EventLogger.log("realtime.live_start_failed", detail = error.message)
+            abandonLive(stream)
+            null
+        }
+    }
+
+    /** Gives up on the live stream for this recording, quietly. Recording carries on. */
+    private fun abandonLive(stream: Stream) {
+        stream.overlayRenderer?.let { runCatching { it.detachLive() } }
+        stream.liveEncoder?.stop()
+        stream.liveEncoder = null
+        liveStream?.abandon()
+        liveStream = null
     }
 
     @SuppressLint("MissingPermission")
@@ -905,6 +975,9 @@ class CaptureSessionController {
         frontStream?.close()
         backStream = null
         frontStream = null
+        // After the encoders have stopped, so the last frames are in the final segment.
+        liveStream?.finish()
+        liveStream = null
     }
 
     // MARK: - Chunk rotation (writerLock only)
@@ -1032,10 +1105,14 @@ class CaptureSessionController {
         override fun onFormat(format: MediaFormat) {
             synchronized(writerLock) { audioFormat = format }
             audioFormatGate?.countDown()
+            liveStream?.audioSink?.onFormat(format)
         }
 
         override fun onSample(buffer: ByteBuffer, info: MediaCodec.BufferInfo) {
             if (!isCapturing) return
+            // The live stream gets its own view of the buffer, so reading it
+            // can't move the position the chunk writers start from.
+            liveStream?.audioSink?.onSample(buffer.duplicate(), info)
             synchronized(writerLock) {
                 for (stream in activeStreams) {
                     val writer = stream.writer ?: continue
@@ -1069,6 +1146,9 @@ class CaptureSessionController {
         var encoder: VideoEncoder? = null
         var targets: List<Surface> = emptyList()
         var overlayRenderer: CameraOverlayRenderer? = null
+
+        /** Witness Realtime's 720p encoder, fed from the renderer; back camera only. */
+        var liveEncoder: VideoEncoder? = null
         var overlayTickRunnable: Runnable? = null
 
         /** Whether this stream's video output is actually running the HLG10 profile. */
@@ -1216,6 +1296,9 @@ class CaptureSessionController {
             overlayTickRunnable = null
             overlayRenderer?.release()
             overlayRenderer = null
+            // After the renderer, which holds a surface of this encoder's.
+            liveEncoder?.stop()
+            liveEncoder = null
             runCatching { session?.close() }
             runCatching { device?.close() }
             encoder?.stop()

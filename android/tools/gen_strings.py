@@ -11,7 +11,7 @@ import sys
 import xml.sax.saxutils as saxutils
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import strings_part13  # noqa: F401  (registers every part)
+import strings_part14  # noqa: F401  (registers every part)
 from strings_part1 import STRINGS
 
 _HERE = os.path.dirname(os.path.abspath(__file__))

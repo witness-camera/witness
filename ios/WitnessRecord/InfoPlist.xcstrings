@@ -5,9 +5,75 @@
       "comment" : "Bundle display name",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
+            "value" : "Witness"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "Witness"
           }
         }
@@ -17,9 +83,75 @@
       "comment" : "Bundle name",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WitnessRecord"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WitnessRecord"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
+            "value" : "WitnessRecord"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WitnessRecord"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WitnessRecord"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WitnessRecord"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WitnessRecord"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WitnessRecord"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WitnessRecord"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WitnessRecord"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WitnessRecord"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "WitnessRecord"
           }
         }
@@ -28,6 +160,18 @@
     "NSCameraUsageDescription" : {
       "comment" : "Privacy - Camera Usage Description",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يستخدم Witness الكاميرا لتسجيل فيديو يوثّق المواجهات. لا يُلتقط الفيديو إلا بعد أن تبدأ تسجيلًا."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness používá kameru k pořizování videozáznamu setkání. Video se zaznamenává jen tehdy, když jste spustili nahrávání."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -52,10 +196,64 @@
             "value" : "Witness utilise l'appareil photo pour enregistrer une documentation vidéo des incidents. La vidéo n'est capturée que lorsque vous avez démarré un enregistrement."
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness משתמש במצלמה כדי לתעד מפגשים בווידאו. וידאו מצולם רק אחרי שהתחלת הקלטה."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness घटनाओं का वीडियो दस्तावेज़ रिकॉर्ड करने के लिए कैमरा इस्तेमाल करता है। वीडियो सिर्फ़ तभी कैप्चर होता है जब आपने रिकॉर्डिंग शुरू की हो।"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Witness a kamerát az intézkedések videós dokumentálására használja. Videó csak akkor készül, ha elindítottál egy felvételt."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Witness usa la fotocamera per registrare documentazione video degli eventi. Il video viene catturato solo quando hai avviato una registrazione."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness menggunakan kamera untuk merakam dokumentasi video bagi sesuatu kejadian. Video dirakam hanya semasa anda telah memulakan rakaman."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness folosește camera pentru a înregistra documentare video a incidentelor. Video-ul este capturat doar după ce ai pornit o înregistrare."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness använder kameran för att spela in videodokumentation av möten. Video spelas bara in när du har startat en inspelning."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness ใช้กล้องเพื่อบันทึกวิดีโอเป็นหลักฐานของเหตุการณ์ วิดีโอจะถูกบันทึกเฉพาะเมื่อคุณเริ่มการบันทึกเท่านั้น"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness dùng camera để ghi video tư liệu về các cuộc chạm trán. Video chỉ được ghi khi bạn đã bắt đầu ghi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness 使用相机录制事件的视频记录。只有在你开始录制后才会拍摄视频。"
           }
         }
       }
@@ -63,6 +261,18 @@
     "NSLocalNetworkUsageDescription" : {
       "comment" : "Privacy - Local Network Usage Description",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعثر Witness على هواتف الـCrew القريبة لمشاركة قائمة الأعضاء ومطابقة الساعات، لتتوافق تسجيلات الجميع. فقط أثناء فتح شاشة الـCrew."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness hledá telefony vaší skupiny v okolí, aby sdílel seznam skupiny a sladil hodiny, takže nahrávky všech na sebe navazují. Jen když je otevřená obrazovka skupiny."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -87,10 +297,64 @@
             "value" : "Witness trouve les téléphones de votre équipe à proximité pour partager la liste et synchroniser les horloges, afin que les enregistrements de tous s'alignent. Uniquement quand l'écran de l'équipe est ouvert."
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness מאתר טלפונים של הצוות בקרבת מקום כדי לשתף את רשימת הצוות ולתאם שעונים, כך שההקלטות של כולם מסונכרנות. רק כשמסך הצוות פתוח."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness क्रू सूची शेयर करने और घड़ियाँ मिलाने के लिए आसपास आपके क्रू के फ़ोन ढूँढता है, ताकि सबकी रिकॉर्डिंग मेल खाएँ। सिर्फ़ तब जब क्रू स्क्रीन खुली हो।"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Witness megkeresi a közeli csapattelefonokat, hogy megossza a csapatlistát és összehangolja az órákat, így mindenki felvételei egyeznek. Csak amíg a csapat képernyője nyitva van."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Witness trova i telefoni della tua crew qui vicino per condividere l'elenco della crew e allineare gli orologi, così le registrazioni di tutti combaciano. Solo mentre la schermata della crew è aperta."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness mencari telefon krew anda yang berdekatan untuk berkongsi senarai krew dan menyelaraskan jam, supaya rakaman semua orang sejajar. Hanya semasa skrin krew terbuka."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness găsește telefoanele echipei tale în apropiere pentru a partaja lista echipei și a sincroniza ceasurile, ca înregistrările tuturor să se alinieze. Doar cât timp ecranul echipei este deschis."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness hittar gruppens telefoner i närheten för att dela grupplistan och synka klockor, så att allas inspelningar stämmer överens. Bara medan gruppskärmen är öppen."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness ค้นหาโทรศัพท์ของทีมที่อยู่ใกล้เคียงเพื่อแชร์รายชื่อทีมและตั้งนาฬิกาให้ตรงกัน เพื่อให้การบันทึกของทุกคนเรียงตรงกัน เฉพาะขณะเปิดหน้าจอทีมเท่านั้น"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness tìm điện thoại của nhóm ở gần để chia sẻ danh sách nhóm và khớp đồng hồ, để bản ghi của mọi người khớp nhau. Chỉ khi màn hình nhóm đang mở."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness 会查找附近团队成员的手机以共享团队名单并同步时钟，让每个人的录像对齐。仅在团队界面打开时进行。"
           }
         }
       }
@@ -98,6 +362,18 @@
     "NSLocationWhenInUseUsageDescription" : {
       "comment" : "Privacy - Location When In Use Usage Description",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُضمَّن موقعك في البيانات الوصفية لكل تسجيل وفي سجل تسلسل الحيازة، ليمكن ربط اللقطات بالمكان الذي صُوِّرت فيه."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaše poloha se vkládá do metadat každé nahrávky a do záznamu řetězce úschovy, aby bylo možné záznam spojit s místem pořízení."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -122,10 +398,64 @@
             "value" : "Votre position est intégrée aux métadonnées de chaque enregistrement et au journal de la chaîne de possession, afin que les vidéos puissent être associées au lieu où elles ont été capturées."
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המיקום שלך מוטמע במטא-נתונים של כל הקלטה וביומן שרשרת המשמורת, כדי שאפשר יהיה לקשר את הצילומים למקום שבו צולמו."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपकी लोकेशन हर रिकॉर्डिंग के मेटाडेटा और चेन-ऑफ़-कस्टडी लॉग में जोड़ी जाती है ताकि फ़ुटेज को उस जगह से जोड़ा जा सके जहाँ वह कैप्चर हुआ।"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A helyzeted beágyazódik minden felvétel metaadataiba és felügyeleti láncnaplójába, hogy a felvétel összeköthető legyen a rögzítés helyével."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "La tua posizione viene inclusa nei metadati di ogni registrazione e nel registro della catena di custodia, così i filmati possono essere collegati al luogo in cui sono stati catturati."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokasi anda dibenamkan dalam metadata dan log rantaian jagaan setiap rakaman supaya rakaman dapat dikaitkan dengan tempat ia dirakam."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locația ta este inclusă în metadatele fiecărei înregistrări și în jurnalul lanțului de custodie, astfel încât înregistrările să poată fi legate de locul în care au fost capturate."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din plats bäddas in i varje inspelnings metadata och beviskedjelogg så att materialet kan kopplas till platsen där det spelades in."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตำแหน่งของคุณจะถูกฝังในเมทาดาตาและบันทึกห่วงโซ่การครอบครองหลักฐานของแต่ละการบันทึก เพื่อให้ฟุตเทจเชื่อมโยงกับสถานที่ที่ถ่ายได้"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vị trí của bạn được gắn vào siêu dữ liệu và nhật ký chuỗi lưu giữ bằng chứng của mỗi bản ghi để cảnh quay có thể gắn với nơi nó được ghi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的位置会嵌入每段录像的元数据和证据保管链日志中，以便将录像与拍摄地点关联。"
           }
         }
       }
@@ -133,6 +463,18 @@
     "NSMicrophoneUsageDescription" : {
       "comment" : "Privacy - Microphone Usage Description",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يسجّل Witness الصوت مع الفيديو ليتضمن توثيقك ما قيل. لا يُلتقط الصوت إلا أثناء تسجيل نشط."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness nahrává zvuk spolu s videem, aby váš záznam obsahoval i to, co zaznělo. Zvuk se zaznamenává jen během probíhajícího nahrávání."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -157,10 +499,64 @@
             "value" : "Witness enregistre l'audio avec la vidéo afin que votre documentation inclue ce qui a été dit. L'audio n'est capturé que pendant un enregistrement actif."
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness מקליט שמע יחד עם וידאו כדי שהתיעוד יכלול את מה שנאמר. שמע מוקלט רק במהלך הקלטה פעילה."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness वीडियो के साथ ऑडियो रिकॉर्ड करता है ताकि आपके दस्तावेज़ में यह भी हो कि क्या कहा गया। ऑडियो सिर्फ़ चल रही रिकॉर्डिंग के दौरान कैप्चर होता है।"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Witness a videóval együtt hangot is rögzít, hogy a dokumentációd tartalmazza, ami elhangzott. Hang csak aktív felvétel közben készül."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Witness registra l'audio insieme al video così la tua documentazione include ciò che è stato detto. L'audio viene catturato solo durante una registrazione attiva."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness merakam audio bersama video supaya dokumentasi anda merangkumi apa yang diperkatakan. Audio dirakam hanya semasa rakaman aktif."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness înregistrează sunetul împreună cu video-ul, astfel încât documentarea ta să includă ce s-a spus. Sunetul este capturat doar în timpul unei înregistrări active."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness spelar in ljud tillsammans med video så att din dokumentation innehåller det som sades. Ljud spelas bara in under en pågående inspelning."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness บันทึกเสียงพร้อมวิดีโอเพื่อให้หลักฐานของคุณมีสิ่งที่พูดไว้ด้วย เสียงจะถูกบันทึกเฉพาะระหว่างการบันทึกที่กำลังทำงานเท่านั้น"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness ghi âm thanh cùng video để tư liệu của bạn bao gồm cả những gì đã được nói. Âm thanh chỉ được ghi trong lúc đang ghi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness 会同时录制音频和视频，让你的记录包含说过的话。只有在录制进行中才会录制音频。"
           }
         }
       }
@@ -168,6 +564,18 @@
     "NSPhotoLibraryAddUsageDescription" : {
       "comment" : "Privacy - Photo Library Additions Usage Description",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحفظ Witness نسخة من كل تسجيل في مكتبة الصور لتبقى لقطاتك محفوظة على الجهاز حتى لو حُذف التطبيق، إضافةً إلى رفعها إلى Google Drive."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness ukládá kopii každé nahrávky do vaší knihovny fotek, aby byl záznam zachován v zařízení i po odstranění aplikace, navíc k nahrání na váš Google Drive."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -192,10 +600,64 @@
             "value" : "Witness enregistre une copie de chaque vidéo dans votre photothèque, afin qu'elle soit conservée sur l'appareil même si l'application est supprimée, en plus d'être envoyée vers votre Google Drive."
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness שומר עותק של כל הקלטה בספריית התמונות כדי שהצילומים יישמרו במכשיר גם אם היישום יוסר, בנוסף להעלאה ל-Google Drive."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness हर रिकॉर्डिंग की एक कॉपी आपकी फ़ोटो लाइब्रेरी में सेव करता है ताकि ऐप हटाए जाने पर भी आपका फ़ुटेज डिवाइस पर सुरक्षित रहे, आपकी Google Drive में अपलोड के अलावा।"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Witness minden felvételről másolatot ment a fotókönyvtáradba, hogy a felvételeid akkor is megmaradjanak az eszközön, ha az appot eltávolítják, a Google Drive-ra való feltöltés mellett."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Witness salva una copia di ogni registrazione nella tua libreria foto, così i filmati restano sul dispositivo anche se l'app viene rimossa, oltre a essere caricati sul tuo Google Drive."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness menyimpan salinan setiap rakaman ke pustaka foto anda supaya rakaman anda dipelihara pada peranti walaupun app dibuang, sebagai tambahan kepada memuat naik ke Google Drive anda."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness salvează o copie a fiecărei înregistrări în biblioteca foto, astfel încât înregistrările să fie păstrate pe dispozitiv chiar dacă aplicația este eliminată, pe lângă încărcarea în Google Drive."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness sparar en kopia av varje inspelning i ditt bildbibliotek så att materialet bevaras på enheten även om appen tas bort, utöver uppladdningen till din Google Drive."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness บันทึกสำเนาของแต่ละการบันทึกลงในคลังรูปภาพ เพื่อให้ฟุตเทจของคุณถูกเก็บไว้บนอุปกรณ์แม้จะลบแอปออก นอกเหนือจากการอัปโหลดไปยัง Google Drive ของคุณ"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness lưu bản sao của mỗi bản ghi vào thư viện ảnh để cảnh quay được giữ trên thiết bị ngay cả khi ứng dụng bị gỡ, ngoài việc tải lên Google Drive của bạn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness 会将每段录像的副本存储到你的照片图库，这样即使删除了 App，录像也保存在设备上，此外还会上传到你的 Google Drive。"
           }
         }
       }
@@ -203,6 +665,18 @@
     "NSPhotoLibraryUsageDescription" : {
       "comment" : "Privacy - Photo Library Usage Description",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرض لك Witness التسجيلات التي حفظها في مكتبة الصور لتتمكن من مشاهدتها في التطبيق. لا يحتاج إلا إلى الفيديوهات التي حفظها."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness vám ukazuje nahrávky, které uložil do vaší knihovny fotek, abyste si je mohli přehrát v aplikaci. Potřebuje jen videa, která uložil."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -227,10 +701,64 @@
             "value" : "Witness vous montre les enregistrements qu'il a placés dans votre photothèque, pour les revoir dans l'app. Il n'a besoin que des vidéos qu'il a enregistrées."
           }
         },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness מציג את ההקלטות ששמר בספריית התמונות, כדי שאפשר יהיה לצפות בהן ביישום. הוא צריך רק את הסרטונים ששמר."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness आपकी फ़ोटो लाइब्रेरी में सेव की गई रिकॉर्डिंग आपको दिखाता है, ताकि आप उन्हें ऐप में देख सकें। इसे सिर्फ़ अपने सेव किए वीडियो चाहिए।"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Witness megmutatja a fotókönyvtáradba mentett felvételeit, hogy az appban visszanézhesd őket. Csak az általa mentett videókra van szüksége."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Witness ti mostra le registrazioni salvate nella tua libreria foto, così puoi rivederle nell'app. Le servono solo i video che ha salvato."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness menunjukkan rakaman yang disimpannya ke pustaka foto anda, supaya anda boleh menontonnya semula dalam app. Ia hanya memerlukan video yang disimpannya."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness îți arată înregistrările salvate în biblioteca foto, ca să le poți revedea în aplicație. Are nevoie doar de videoclipurile pe care le-a salvat."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness visar inspelningarna den sparat i ditt bildbibliotek, så att du kan se dem i appen. Den behöver bara de videor den sparat."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness แสดงการบันทึกที่แอปบันทึกไว้ในคลังรูปภาพ เพื่อให้คุณดูย้อนหลังในแอปได้ แอปต้องการเพียงวิดีโอที่บันทึกไว้เท่านั้น"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness hiển thị các bản ghi đã lưu vào thư viện ảnh để bạn có thể xem lại trong ứng dụng. Ứng dụng chỉ cần các video nó đã lưu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness 会向你显示它存储到照片图库中的录像，让你可以在 App 中回看。它只需要访问它存储的视频。"
           }
         }
       }
@@ -239,10 +767,100 @@
       "comment" : "Privacy - Speech Recognition Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحوّل Witness التسجيلات إلى نصوص قابلة للبحث عندما تطلب ذلك. حيثما تسمح لغتك، يتم ذلك على الـiPhone ولا يغادره الصوت أبدًا."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness na požádání převede nahrávky na prohledávatelné přepisy. Kde to váš jazyk umožňuje, probíhá to ve vašem iPhonu a zvuk ho nikdy neopustí."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness wandelt Aufnahmen auf Wunsch in durchsuchbare Transkripte um. Wo deine Sprache es erlaubt, geschieht das auf deinem iPhone und der Ton verlässt es nie."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Witness turns recordings into searchable transcripts when you ask it to. Wherever your language allows, this happens on your iPhone and the audio never leaves it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness convierte las grabaciones en transcripciones que se pueden buscar cuando se lo pides. Siempre que tu idioma lo permita, esto ocurre en tu iPhone y el audio nunca sale de él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness transforme les enregistrements en transcriptions consultables quand vous le demandez. Lorsque votre langue le permet, cela se fait sur votre iPhone et l'audio ne le quitte jamais."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness הופך הקלטות לתמלילים שאפשר לחפש בהם כשמבקשים ממנו. היכן שהשפה מאפשרת, זה קורה ב-iPhone והשמע אף פעם לא יוצא ממנו."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जब आप कहें, Witness रिकॉर्डिंग को खोजने लायक ट्रांसक्रिप्ट में बदलता है। जहाँ आपकी भाषा अनुमति दे, यह आपके iPhone पर होता है और ऑडियो कभी इससे बाहर नहीं जाता।"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Witness kérésedre kereshető átiratokká alakítja a felvételeket. Ahol a nyelved lehetővé teszi, ez az iPhone-odon történik, és a hang sosem hagyja el."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness trasforma le registrazioni in trascrizioni ricercabili quando lo chiedi. Dove la tua lingua lo consente, avviene sull'iPhone e l'audio non lo lascia mai."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness menukar rakaman menjadi transkrip yang boleh dicari apabila anda memintanya. Di mana bahasa anda membenarkan, ini berlaku pada iPhone anda dan audio tidak pernah meninggalkannya."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness transformă înregistrările în transcrieri căutabile când i-o ceri. Acolo unde limba ta permite, asta se întâmplă pe iPhone și sunetul nu îl părăsește niciodată."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness gör inspelningar till sökbara transkriptioner när du ber om det. Där ditt språk tillåter sker det på din iPhone och ljudet lämnar den aldrig."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness เปลี่ยนการบันทึกเป็นข้อความถอดความที่ค้นหาได้เมื่อคุณสั่ง หากภาษาของคุณรองรับ จะทำบน iPhone ของคุณและเสียงไม่ออกจากเครื่องเลย"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Witness chuyển bản ghi thành bản chép lời có thể tìm kiếm khi bạn yêu cầu. Khi ngôn ngữ của bạn cho phép, việc này diễn ra trên iPhone và âm thanh không bao giờ rời khỏi máy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你要求时，Witness 会将录像转为可搜索的转写文字。只要你的语言支持，这都在你的 iPhone 上进行，音频不会离开设备。"
           }
         }
       }

@@ -143,6 +143,14 @@ enum AppSettings {
         UserDefaults.standard.object(forKey: dualCameraKey) as? Bool ?? true
     }
 
+    static let frontOnlyKey = "frontCameraOnly"
+
+    /// Record the front (selfie) camera alone, with no rear camera. Wins over
+    /// the dual-camera and two-lens settings, which are both about the rear.
+    static var frontCameraOnly: Bool {
+        UserDefaults.standard.bool(forKey: frontOnlyKey)
+    }
+
     static let driveStitchKey = "driveStitchEnabled"
 
     /// Whether, once every chunk of a session is confirmed uploaded, the app
@@ -323,6 +331,10 @@ enum AppSettings {
                            cloudUploadEnabled: cloudUploadEnabled,
                            cloudAccountConnected: cloudAccountConnected,
                            isPro: isProEntitled)
+            // A "Realtime only" recording that really is streaming sends
+            // nothing to the cloud: the relay copy plus the library copy
+            // (kept by this same local-only path) are its backups.
+            || RealtimeSettings.recordingSkipsCloud
     }
 
     /// One capture setting that is keeping the front camera off.

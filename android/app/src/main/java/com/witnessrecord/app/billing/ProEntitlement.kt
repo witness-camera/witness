@@ -20,6 +20,7 @@ import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
 import com.witnessrecord.app.service.AppSettings
 import com.witnessrecord.app.service.EventLogger
+import com.witnessrecord.app.live.RealtimeSettings
 import com.witnessrecord.app.service.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +71,42 @@ object ProEntitlement {
      */
     const val LIFETIME_PRODUCT_ID = "witness_pro_lifetime"
 
+    /**
+     * Witness Realtime: ONE subscription product with two base plans, `monthly`
+     * ($3.99) and `yearly` ($39.99) - the same prices and the same rules as the
+     * iOS products `com.witnessrecord.app.live.monthly/.yearly`. Separate from
+     * Pro: Realtime does not unlock Pro and Pro does not unlock Realtime. The
+     * relay checks the purchase token with Google (`LiveServer/src/googleplay.ts`),
+     * whose product id must match this one.
+     */
+    const val REALTIME_PRODUCT_ID = "witness_realtime"
+    const val REALTIME_MONTHLY_PLAN = "monthly"
+    const val REALTIME_YEARLY_PLAN = "yearly"
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _isRealtime = MutableStateFlow(RealtimeSettings.isEntitled)
+    /** Whether this Google account owns a live Realtime subscription. */
+    val isRealtime: StateFlow<Boolean> = _isRealtime.asStateFlow()
+
+    private val _realtime = MutableStateFlow<ProductDetails?>(null)
+    /** The Realtime subscription; its two base plans are read with [realtimePrice]. */
+    val realtime: StateFlow<ProductDetails?> = _realtime.asStateFlow()
+
+    private val _realtimeUnavailable = MutableStateFlow(false)
+    /** The store answered but did not return the Realtime subscription. */
+    val realtimeUnavailable: StateFlow<Boolean> = _realtimeUnavailable.asStateFlow()
+
+    /** What a Realtime base plan costs, from the offer Play returned. Null until loaded. */
+    class PlanPrice(val formatted: String, val micros: Long)
+
+    fun realtimePrice(basePlanId: String): PlanPrice? {
+        val phase = realtimeOffer(_realtime.value, basePlanId)?.pricingPhases?.pricingPhaseList?.lastOrNull() ?: return null
+        return PlanPrice(phase.formattedPrice, phase.priceAmountMicros)
+    }
+
+    private fun realtimeOffer(product: ProductDetails?, basePlanId: String) =
+        product?.subscriptionOfferDetails?.firstOrNull { it.basePlanId == basePlanId }
 
     private val _isPro = MutableStateFlow(Prefs.getBool(AppSettings.proEntitledKey, false))
     val isPro: StateFlow<Boolean> = _isPro.asStateFlow()
@@ -118,7 +154,7 @@ object ProEntitlement {
             Purchase.PurchaseState.PENDING -> "PENDING"
             else -> "UNSPECIFIED"
         }
-        val renewal = if (products.any { it == MONTHLY_PRODUCT_ID }) {
+        val renewal = if (products.any { it == MONTHLY_PRODUCT_ID || it == REALTIME_PRODUCT_ID }) {
             ", auto-renewing: ${if (isAutoRenewing) "yes" else "no"}"
         } else ""
         return "${products.joinToString()}\n  $state, acknowledged: ${if (isAcknowledged) "yes" else "no"}$renewal"
@@ -213,8 +249,11 @@ object ProEntitlement {
 
         val monthly = query(MONTHLY_PRODUCT_ID, BillingClient.ProductType.SUBS)
         val lifetime = query(LIFETIME_PRODUCT_ID, BillingClient.ProductType.INAPP)
+        val realtime = query(REALTIME_PRODUCT_ID, BillingClient.ProductType.SUBS)
         _monthly.value = monthly
         _lifetime.value = lifetime
+        _realtime.value = realtime
+        _realtimeUnavailable.value = realtime == null
 
         // Either one missing is a real configuration problem worth knowing
         // about, but the paywall can still sell whichever one did load - only
@@ -223,13 +262,17 @@ object ProEntitlement {
 
         val returned = listOfNotNull(monthly, lifetime).size
         _productDiagnostics.value = buildString {
-            appendLine("Store: $returned of 2 products returned")
+            appendLine("Store: $returned of 2 Pro products returned")
             appendLine("$MONTHLY_PRODUCT_ID: ${monthly.describe()}")
-            append("$LIFETIME_PRODUCT_ID: ${lifetime.describe()}")
+            appendLine("$LIFETIME_PRODUCT_ID: ${lifetime.describe()}")
+            append("$REALTIME_PRODUCT_ID: ${realtime.describe()}")
+            realtime?.subscriptionOfferDetails?.let { offers ->
+                append(" [plans: ${offers.joinToString { it.basePlanId }}]")
+            }
         }
         EventLogger.log(
             "billing.products_loaded",
-            detail = "monthly=${monthly != null} lifetime=${lifetime != null}"
+            detail = "monthly=${monthly != null} lifetime=${lifetime != null} realtime=${realtime != null}"
         )
     }
 
@@ -279,6 +322,11 @@ object ProEntitlement {
         val lifetime = live.any { it.products.contains(LIFETIME_PRODUCT_ID) }
         val subscribed = live.any { it.products.contains(MONTHLY_PRODUCT_ID) }
         apply(entitled = lifetime || subscribed, lifetime = lifetime)
+        // Realtime is a subscription, so only a successful subscription query may
+        // change it: a failed one says nothing about what this account owns.
+        if (subscriptions != null) {
+            applyRealtime(live.filter { it.products.contains(REALTIME_PRODUCT_ID) && it.purchaseState == Purchase.PurchaseState.PURCHASED })
+        }
 
         val listing = if (purchases.isEmpty()) "No purchases listed." else purchases.joinToString("\n") { it.describe() }
         val clock = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
@@ -305,6 +353,29 @@ object ProEntitlement {
         _isPro.value = entitled
         _isLifetime.value = entitled && lifetime
         Prefs.setBool(AppSettings.proEntitledKey, entitled)
+    }
+
+    private fun applyRealtime(purchases: List<Purchase>) {
+        _isRealtime.value = purchases.isNotEmpty()
+        RealtimeSettings.setPurchaseTokens(purchases.map { it.purchaseToken })
+        RealtimeSettings.setEntitled(purchases.isNotEmpty())
+    }
+
+    /**
+     * Launches Play's purchase sheet for a Realtime base plan; [yearly] picks
+     * the plan. As with [launchPurchase], the outcome arrives through
+     * [purchasesUpdatedListener]; callers observe [isRealtime].
+     */
+    fun launchRealtimePurchase(activity: Activity, yearly: Boolean): Boolean {
+        val billingClient = client ?: return false
+        val product = _realtime.value ?: return false
+        val offer = realtimeOffer(product, if (yearly) REALTIME_YEARLY_PLAN else REALTIME_MONTHLY_PLAN) ?: return false
+        val details = BillingFlowParams.ProductDetailsParams.newBuilder()
+            .setProductDetails(product)
+            .setOfferToken(offer.offerToken)
+            .build()
+        val params = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(details)).build()
+        return billingClient.launchBillingFlow(activity, params).responseCode == BillingClient.BillingResponseCode.OK
     }
 
     /**
@@ -345,6 +416,11 @@ object ProEntitlement {
 
     private suspend fun handlePurchase(purchase: Purchase) {
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) return
+        if (purchase.products.contains(REALTIME_PRODUCT_ID)) {
+            if (!purchase.isAcknowledged) acknowledge(purchase)
+            applyRealtime(listOf(purchase))
+            return
+        }
         val lifetime = purchase.products.contains(LIFETIME_PRODUCT_ID)
         if (!lifetime && !purchase.products.contains(MONTHLY_PRODUCT_ID)) return
         if (!purchase.isAcknowledged) acknowledge(purchase)
@@ -373,6 +449,13 @@ object ProEntitlement {
         } finally {
             _isWorking.value = false
         }
+    }
+
+    fun openRealtimeManagement(context: Context) {
+        val uri = Uri.parse(
+            "https://play.google.com/store/account/subscriptions?sku=$REALTIME_PRODUCT_ID&package=${context.packageName}"
+        )
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
     }
 
     fun openSubscriptionManagement(context: Context) {

@@ -37,6 +37,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -73,6 +75,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.witnessrecord.app.R
+import com.witnessrecord.app.billing.ProEntitlement
+import com.witnessrecord.app.service.Transcriber
 import com.witnessrecord.app.model.CaseItem
 import com.witnessrecord.app.model.DetailTemplate
 import com.witnessrecord.app.service.CaseLibrary
@@ -268,6 +272,7 @@ fun ItemDetailScreen(
 
             DetailsSection(item)
             NotesSection(item)
+            TranscriptSection(item, onPaywall)
             ProofSection(item)
 
             CaseSection(
@@ -465,6 +470,54 @@ private fun NotesSection(item: CaseItem) {
             }
         }
     }
+}
+
+/** What was said, for anything with sound. Pro makes it; the person checks it against the recording. */
+@Composable
+private fun TranscriptSection(item: CaseItem, onPaywall: () -> Unit) {
+    if (CaseLibrary.audioFile(item) == null) return
+    val isPro by ProEntitlement.isPro.collectAsState()
+    var transcribing by remember { mutableStateOf(false) }
+    val transcript = item.transcript
+    CaseSection(
+        header = stringResource(R.string.transcript_header),
+        footer = when {
+            transcript != null -> stringResource(
+                R.string.transcript_footer, Transcriber.displayName(transcript.localeIdentifier),
+            )
+            !isPro -> stringResource(R.string.transcript_footer_locked)
+            else -> null
+        },
+    ) {
+        if (transcript != null) {
+            if (transcript.segments.isEmpty()) {
+                Text(stringResource(R.string.transcript_none), color = SecondaryLabel, fontSize = 15.sp, modifier = Modifier.padding(vertical = 8.dp))
+            }
+            transcript.segments.forEach { segment ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        clock(segment.start.toLong()), color = WitnessRed, fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 2.dp).size(width = 48.dp, height = 18.dp),
+                    )
+                    androidx.compose.foundation.text.selection.SelectionContainer(Modifier.weight(1f)) {
+                        Text(segment.text, color = Color.White, fontSize = 15.sp)
+                    }
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable { if (isPro) transcribing = true else onPaywall() }.padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(if (isPro) Icons.Filled.ClosedCaption else Icons.Filled.Lock, null, tint = WitnessRed)
+            Text(
+                stringResource(if (transcript == null) R.string.transcribe_action else R.string.transcribe_again),
+                color = Color.White, fontSize = 16.sp,
+            )
+        }
+    }
+    if (transcribing) TranscribeDialog(item.id) { transcribing = false }
 }
 
 @Composable

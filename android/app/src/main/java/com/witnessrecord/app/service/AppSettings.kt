@@ -323,7 +323,9 @@ object AppSettings {
      */
     val stealthLandscapeEnabled: Boolean
         get() {
-            if (!isProEntitled || hdrRecordingEnabled) return false
+            // A debug build can be tested without a Play purchase; a release build never reads this.
+            val proForTesting = com.witnessrecord.app.BuildConfig.DEBUG && Prefs.getBool("debug.proForTesting", false)
+            if (!(isProEntitled || proForTesting) || hdrRecordingEnabled) return false
             return Prefs.getBool(stealthLandscapeKey, false)
         }
 
@@ -397,7 +399,7 @@ object AppSettings {
         get() = Prefs.getBool(lowResFallbackKey, true)
 
     /** One capture setting that is keeping the front camera off. */
-    enum class DualCameraBlocker { RESOLUTION, FRAME_RATE, CODEC, HDR }
+    enum class DualCameraBlocker { RESOLUTION, FRAME_RATE, CODEC, HDR, STEALTH_LANDSCAPE }
 
     /**
      * Which settings are ruling out simultaneous front+rear capture.
@@ -421,6 +423,7 @@ object AppSettings {
         frameRate: VideoFrameRate,
         codec: VideoCodec,
         hdrRecording: Boolean,
+        stealthLandscape: Boolean,
         isPro: Boolean,
     ): List<DualCameraBlocker> {
         // Without the subscription every Pro setting reverts to its free
@@ -434,6 +437,11 @@ object AppSettings {
         // back to H.264 and mean nothing. A setting that is not doing anything
         // must not keep the second camera off.
         if (hdrRecording && codec.supportsHdr) blockers.add(DualCameraBlocker.HDR)
+        // Stealth landscape records one camera (the strip is cut from the rear
+        // camera's tall frame), and capture already skips the front camera
+        // while it is on. It is listed here so Settings shows the front camera
+        // as off, and says why, instead of showing it on and recording one.
+        if (stealthLandscape) blockers.add(DualCameraBlocker.STEALTH_LANDSCAPE)
         return blockers
     }
 
@@ -444,6 +452,7 @@ object AppSettings {
             frameRate = videoFrameRate,
             codec = videoCodec,
             hdrRecording = Prefs.getBool(hdrRecordingKey, false),
+            stealthLandscape = Prefs.getBool(stealthLandscapeKey, false),
             isPro = isProEntitled,
         )
 

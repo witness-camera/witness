@@ -311,7 +311,9 @@ final class CaptureViewModel: ObservableObject {
 
     // MARK: - Start / stop
 
-    func startRecording() async {
+    /// - Parameter emergency: started from the Action button, widget, Siri or
+    ///   lock screen; Realtime then turns on for everyone who has minutes.
+    func startRecording(emergency: Bool = false) async {
         guard !isRecording else { return }
 
         // `requestAccess` only ever puts up the system dialog when the
@@ -357,6 +359,7 @@ final class CaptureViewModel: ObservableObject {
         // that frame sits there for the second or two it takes, which reads
         // as the app having frozen rather than as the camera starting up.
         flushPreviewLayers()
+        RealtimeSettings.beginRecording(emergency: emergency)
         controller.start()
         state = .recording(since: Date())
         startStorageMonitor()

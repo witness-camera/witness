@@ -416,9 +416,14 @@ private fun ContactPage() {
             text = stringResource(R.string.contact_add),
             enabled = name.isNotBlank() && (email.contains("@") || phone.isNotBlank()),
             onClick = {
-                val contacts = EmergencyContact.load(context) +
-                    EmergencyContact.newContact(name.trim(), email.trim(), phone.trim())
-                EmergencyContact.save(context, contacts)
+                val contact = EmergencyContact.newContact(name.trim(), email.trim(), phone.trim())
+                EmergencyContact.save(context, EmergencyContact.load(context) + contact)
+                // Tell them they were added, with a link to get the app.
+                if (contact.hasValidEmail) {
+                    com.witnessrecord.app.WitnessApplication.backgroundScope.launch {
+                        com.witnessrecord.app.live.ContactInvite.send(context.applicationContext, contact.email!!, contact.id)
+                    }
+                }
                 name = ""
                 email = ""
                 phone = ""

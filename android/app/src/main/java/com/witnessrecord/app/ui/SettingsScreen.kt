@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +45,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,13 +96,26 @@ fun SettingsScreen(
     BackHandler { onDismiss() }
 
     var showProtectFootage by remember { mutableStateOf(false) }
+    var showContactCode by remember { mutableStateOf(false) }
+    val inviteScope = rememberCoroutineScope()
+    var contacts by remember { mutableStateOf(EmergencyContact.load(context)) }
     var showStoragePicker by remember { mutableStateOf(false) }
     var showWebDAVSetup by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
+    var showLiveStreams by remember { mutableStateOf(false) }
+    var showRealtimeAbout by remember { mutableStateOf(false) }
     var pendingConnect by remember { mutableStateOf<StorageProviderID?>(null) }
     var signInError by remember { mutableStateOf<String?>(null) }
     if (showHelp) {
         HelpScreen(onDismiss = { showHelp = false })
+        return
+    }
+    if (showLiveStreams) {
+        LiveStreamsScreen(onDismiss = { showLiveStreams = false })
+        return
+    }
+    if (showRealtimeAbout) {
+        RealtimeAboutScreen(prompt = null, onDismiss = { showRealtimeAbout = false })
         return
     }
     if (showWebDAVSetup) {
@@ -108,6 +124,16 @@ fun SettingsScreen(
     }
     if (showProtectFootage) {
         ProtectFootageScreen(onBack = { showProtectFootage = false })
+        return
+    }
+    if (showContactCode) {
+        MyContactCodeScreen(
+            onDismiss = {
+                showContactCode = false
+                contacts = EmergencyContact.load(context)
+            },
+            onContactsChanged = { contacts = EmergencyContact.load(context) },
+        )
         return
     }
     if (showStoragePicker) {
@@ -144,7 +170,6 @@ fun SettingsScreen(
     var quickStartViewfinder by remember { mutableStateOf(AppSettings.quickStartViewfinder) }
     var timestampBurnIn by remember { mutableStateOf(Prefs.getBool(AppSettings.timestampBurnInKey, false)) }
 
-    var contacts by remember { mutableStateOf(EmergencyContact.load(context)) }
     var newContactName by remember { mutableStateOf("") }
     var newContactEmail by remember { mutableStateOf("") }
     var newContactPhone by remember { mutableStateOf("") }
@@ -159,10 +184,11 @@ fun SettingsScreen(
     var videoFrameRate by remember { mutableStateOf(AppSettings.videoFrameRate) }
     var videoCodec by remember { mutableStateOf(AppSettings.videoCodec) }
     var hdrRecording by remember { mutableStateOf(Prefs.getBool(AppSettings.hdrRecordingKey, false)) }
+    var stealthLandscape by remember { mutableStateOf(Prefs.getBool(AppSettings.stealthLandscapeKey, false)) }
     var showDualBlocked by remember { mutableStateOf(false) }
     val dualBlockers = AppSettings.dualCameraBlockers(
         resolution = videoResolution, frameRate = videoFrameRate, codec = videoCodec,
-        hdrRecording = hdrRecording, isPro = isPro,
+        hdrRecording = hdrRecording, stealthLandscape = stealthLandscape, isPro = isPro,
     )
     val proCaptureBlocksDual = dualBlockers.isNotEmpty()
     val localOnly = AppSettings.isLocalOnlyCapture(
@@ -238,6 +264,12 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            // MARK: Witness Realtime (nothing until a relay is built in)
+            RealtimeSettingsSection(
+                onShowStreams = { showLiveStreams = true },
+                onShowAbout = { showRealtimeAbout = true },
+            )
 
             // MARK: Cloud storage account
             SettingsSection(
@@ -579,6 +611,9 @@ fun SettingsScreen(
                                     color = WitnessOrange,
                                 )
                             }
+                            if (com.witnessrecord.app.live.ContactExchange.isAvailable && contact.hasValidEmail) {
+                                ContactAlertStatusRow(contact = contact, onNeedsCard = { showContactCode = true })
+                            }
                             if (!contact.canReceiveSMS && !contact.hasValidEmail) {
                                 Text(
                                     text = stringResource(R.string.settings_contact_no_channel),
@@ -597,6 +632,28 @@ fun SettingsScreen(
                                 tint = WitnessRed,
                             )
                         }
+                    }
+                }
+
+                // Add each other by QR code: both phones get each other's
+                // details, and instant alerts once they're on.
+                if (com.witnessrecord.app.live.ContactExchange.isAvailable) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showContactCode = true }
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Filled.QrCode, contentDescription = null, tint = WitnessRed)
+                        Text(
+                            text = stringResource(R.string.cx_title_code),
+                            fontSize = 16.sp,
+                            color = Color.White,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = SecondaryLabel)
                     }
                 }
 
@@ -630,10 +687,18 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(enabled = canAddContact) {
-                            contacts = contacts + EmergencyContact.newContact(
+                            val added = EmergencyContact.newContact(
                                 newContactName.trim(), newContactEmail.trim(), newContactPhone.trim()
                             )
+                            contacts = contacts + added
                             EmergencyContact.save(context, contacts)
+                            // Tell them they were added, with a link to get
+                            // the app and pair for instant alerts.
+                            if (added.hasValidEmail) {
+                                inviteScope.launch {
+                                    com.witnessrecord.app.live.ContactInvite.send(context, added.email!!, added.id)
+                                }
+                            }
                             newContactName = ""
                             newContactEmail = ""
                             newContactPhone = ""
@@ -652,6 +717,13 @@ fun SettingsScreen(
                         text = stringResource(R.string.contact_add),
                         fontSize = 16.sp,
                         color = if (enabled) Color.White else SecondaryLabel,
+                    )
+                }
+                if (com.witnessrecord.app.live.ContactExchange.isAvailable) {
+                    Text(
+                        text = stringResource(R.string.ca_will_email),
+                        fontSize = 12.sp,
+                        color = SecondaryLabel,
                     )
                 }
             }
@@ -681,6 +753,46 @@ fun SettingsScreen(
                 }
             }
 
+            // MARK: Support - moved here from its own page on the Home toolbar
+            // (which Cases replaced on iOS).
+            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+            SettingsSection(
+                header = stringResource(R.string.settings_section_support),
+                footer = stringResource(R.string.settings_support_footer),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { uriHandler.openUri("mailto:athingby@gmail.com") }
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(Icons.Filled.Email, contentDescription = null, tint = WitnessRed, modifier = Modifier.size(22.dp))
+                    Text("athingby@gmail.com", fontSize = 16.sp, color = Color.White)
+                }
+                // PayPal's own brand blue, so the donate action reads as what
+                // it is at a glance.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(com.witnessrecord.app.ui.theme.PayPalBlue)
+                        .clickable { uriHandler.openUri("https://paypal.me/athingby") }
+                        .padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(Icons.Filled.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(10.dp))
+                    Text(
+                        stringResource(R.string.support_donate),
+                        fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+                    )
+                }
+            }
+
             Spacer(Modifier.size(40.dp))
         }
     }
@@ -703,6 +815,8 @@ fun SettingsScreen(
                     videoFrameRate = VideoFrameRate.FPS30
                     videoCodec = VideoCodec.H264
                     hdrRecording = false
+                    stealthLandscape = false
+                    Prefs.setBool(AppSettings.stealthLandscapeKey, false)
                     Prefs.setString(AppSettings.videoResolutionKey, VideoResolution.HD1080.wire)
                     Prefs.shared.edit().putInt(AppSettings.videoFrameRateKey, VideoFrameRate.FPS30.fps).apply()
                     Prefs.setString(AppSettings.videoCodecKey, VideoCodec.H264.wire)
@@ -754,6 +868,7 @@ private fun blockerLabel(
     AppSettings.DualCameraBlocker.FRAME_RATE -> stringResource(frameRate.labelRes)
     AppSettings.DualCameraBlocker.CODEC -> stringResource(codec.labelRes)
     AppSettings.DualCameraBlocker.HDR -> stringResource(R.string.pro_hdr_toggle)
+    AppSettings.DualCameraBlocker.STEALTH_LANDSCAPE -> stringResource(R.string.pro_stealth_title)
 }
 
 @Composable
@@ -780,7 +895,7 @@ private fun dualCameraFooter(supported: Boolean): String = if (supported) {
 // MARK: - Grouped-list building blocks
 
 @Composable
-private fun SettingsSection(
+internal fun SettingsSection(
     header: String? = null,
     footer: String? = null,
     content: @Composable ColumnScopeMarker.() -> Unit,
@@ -811,46 +926,6 @@ private fun SettingsSection(
                 color = SecondaryLabel,
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp),
             )
-            // MARK: Support - moved here from its own page on the Home toolbar
-            // (which Cases replaced on iOS).
-            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-            SettingsSection(
-                header = stringResource(R.string.settings_section_support),
-                footer = stringResource(R.string.settings_support_footer),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { uriHandler.openUri("mailto:athingby@gmail.com") }
-                        .padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(Icons.Filled.Email, contentDescription = null, tint = WitnessRed, modifier = Modifier.size(22.dp))
-                    Text("athingby@gmail.com", fontSize = 16.sp, color = Color.White)
-                }
-                // PayPal's own brand blue, so the donate action reads as what
-                // it is at a glance.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(com.witnessrecord.app.ui.theme.PayPalBlue)
-                        .clickable { uriHandler.openUri("https://paypal.me/athingby") }
-                        .padding(vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Icon(Icons.Filled.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(10.dp))
-                    Text(
-                        stringResource(R.string.support_donate),
-                        fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
-                    )
-                }
-            }
-
         }
     }
 }
@@ -901,7 +976,7 @@ private fun ValueRow(title: String, value: String) {
 }
 
 @Composable
-private fun TextRow(text: String, color: Color, onClick: () -> Unit) {
+internal fun TextRow(text: String, color: Color, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
