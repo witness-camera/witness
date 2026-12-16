@@ -25,6 +25,7 @@ Get the official app: [App Store](https://apps.apple.com/us/app/witness-camera-b
 | Crew: shared, encrypted recordings | `Crew*` files in `ios/WitnessRecord/Services` and `android/.../service` |
 | **Witness Realtime**: live streaming to a private watch link | `ios/WitnessRecord/Services/Live`, `android/.../live` |
 | Emergency contacts, added with one QR scan, and instant alerts | `ContactExchange` and `ContactInvite` on both, `ios/WitnessNotificationService`, `ios/Shared/PushBox.swift`, `android/.../live/PushBox.kt`, `LiveAlertService.kt` |
+| Transcripts of recordings, on the phone (iOS asks before using Apple's servers for a language it can't do on the device; Android never does) | `Transcriber` on both platforms |
 
 (`android/...` is `android/app/src/main/java/com/witnessrecord/app`.)
 
